@@ -1,0 +1,13 @@
+{
+  "name": "ssc-revision-tracker-tauri",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "copy-web": "node copy-web.js",
+    "dev": "node copy-web.js && tauri dev",
+    "build": "node copy-web.js && tauri build"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.0.0"
+  }
+}

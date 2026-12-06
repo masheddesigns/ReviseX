@@ -1,0 +1,403 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>SSC Smart Revision Tracker — Test Suite</title>
+  <script src="../js/date-utils.js"></script>
+  <script src="../js/store.js"></script>
+</head>
+<body>
+  <pre id="test-output">Running tests...</pre>
+  <script>
+    (function () {
+      var DateUtils = window.SSCDateUtils;
+      var StoreFactory = window.SSCStoreFactory;
+
+      var passed = 0;
+      var failed = 0;
+      var logs = [];
+
+      function assert(condition, name) {
+        if (condition) {
+          passed += 1;
+          logs.push('PASS: ' + name);
+        } else {
+          failed += 1;
+          logs.push('FAIL: ' + name);
+        }
+      }
+
+      function assertEqual(actual, expected, name) {
+        if (actual === expected) {
+          passed += 1;
+          logs.push('PASS: ' + name);
+        } else {
+          failed += 1;
+          logs.push('FAIL: ' + name + ' (expected ' + JSON.stringify(expected) + ', got ' + JSON.stringify(actual) + ')');
+        }
+      }
+
+      function createMemoryStorage() {
+        var mem = {};
+        return {
+          getItem: function (k) { return Object.prototype.hasOwnProperty.call(mem, k) ? mem[k] : null; },
+          setItem: function (k, v) { mem[k] = String(v); }
+        };
+      }
+
+      // 1. Date Math & Exact Prompt Example (15-06-2026)
+      assertEqual(DateUtils.formatDDMMYYYY('2026-06-15'), '15-06-2026', 'Format DD-MM-YYYY');
+      assertEqual(DateUtils.formatDisplayDate('2026-12-06'), '06 Dec 2026', 'Format Display Date');
+      assertEqual(DateUtils.parseFlexibleDateInput('15-06-2026'), '2026-06-15', 'Parse DD-MM-YYYY');
+      assertEqual(DateUtils.daysInMonth(2024, 2), 29, 'Leap year Feb days');
+      assertEqual(DateUtils.daysInMonth(2026, 2), 28, 'Non-leap year Feb days');
+
+      var store = StoreFactory.createStore(createMemoryStorage());
+
+      // 2. Add Study Entry: Maths -> Percentage -> 25 -> 15-06-2026
+      var e1 = store.addEntry({
+        subject: 'Maths',
+        topic: 'Percentage',
+        questions: 25,
+        studyDate: '2026-06-15'
+      });
+
+      assertEqual(e1.revisions.length, 7, 'Generates 7 revisions');
+      var expectedDueDates = [
+        '2026-06-16', // R1 +1
+        '2026-06-18', // R2 +3
+        '2026-06-22', // R3 +7
+        '2026-06-30', // R4 +15
+        '2026-07-15', // R5 +30
+        '2026-08-14', // R6 +60
+        '2026-10-13'  // R7 +120
+      ];
+      expectedDueDates.forEach(function (exp, idx) {
+        assertEqual(
+          e1.revisions[idx].dueDate,
+          exp,
+          'R' + (idx + 1) + ' due date for 15-06-2026 matches ' + DateUtils.formatDDMMYYYY(exp)
+        );
+      });
+
+      // 3. Historical entry entered out of order
+      var e2 = store.addEntry({
+        subject: 'Reasoning',
+        topic: 'Blood Relation',
+        questions: 30,
+        studyDate: '2026-06-16'
+      });
+      var e3 = store.addEntry({
+        subject: 'English',
+        topic: 'Synonyms',
+        questions: 20,
+        studyDate: '2026-06-15'
+      });
+      var e4 = store.addEntry({
+        subject: 'GK',
+        topic: 'Indian Constitution',
+        questions: 15,
+        studyDate: '2026-06-15'
+      });
+
+      // 4. Timeline Study Log grouping on 2026-06-15
+      var logJune15 = store.getStudyLogForDate('2026-06-15');
+      assertEqual(logJune15.totalEntries, 3, 'Study Log on 15-06-2026 has 3 entries');
+      assertEqual(logJune15.totalQuestions, 60, 'Study Log on 15-06-2026 sums 60 questions');
+      assertEqual(logJune15.groups.length, 3, 'Study Log grouped into 3 subjects');
+
+      // 5. Revisions Due on 2026-06-16 (Percentage R1)
+      var dueJune16 = store.getRevisionsDueForDate('2026-06-16');
+      assertEqual(dueJune16.length, 3, 'Revisions due on 16-06-2026 includes Maths/English/GK R1');
+      assertEqual(dueJune16[0].revision.label, 'R1', 'First due revision is R1');
+
+      // 6. Revision Completion & Undo
+      var toggled = store.toggleRevision(e1.id, 0);
+      assertEqual(toggled.completed, true, 'Mark R1 completed');
+      assert(Boolean(toggled.completedAt), 'Stores completion timestamp');
+      assertEqual(store.getEntryById(e1.id).revisions[0].completed, true, 'Persists R1 completed');
+
+      store.toggleRevision(e1.id, 1, true);
+      assertEqual(store.getEntryById(e1.id).revisions[1].completed, true, 'Mark R2 completed');
+
+      // 7. Edit entry & recalculate revision dates when studyDate changes
+      store.updateEntry(e2.id, {
+        subject: 'Reasoning',
+        topic: 'Blood Relations Advanced',
+        questions: 40,
+        studyDate: '2026-06-20'
+      });
+      var updatedE2 = store.getEntryById(e2.id);
+      assertEqual(updatedE2.topic, 'Blood Relations Advanced', 'Updated topic name');
+      assertEqual(updatedE2.questions, 40, 'Updated question count');
+      assertEqual(updatedE2.revisions[0].dueDate, '2026-06-21', 'Recalculated R1 after studyDate edit');
+      assertEqual(updatedE2.revisions[6].dueDate, '2026-10-18', 'Recalculated R7 after studyDate edit');
+
+      // 8. Configurable Revision Intervals
+      store.updateIntervals([2, 4, 8, 16, 32, 64, 128], true);
+      var refreshedE1 = store.getEntryById(e1.id);
+      assertEqual(refreshedE1.revisions[0].dueDate, '2026-06-16', 'Completed R1 date preserved when intervals updated');
+      assertEqual(refreshedE1.revisions[2].dueDate, '2026-06-23', 'Pending R3 recalculated to +8 days');
+
+      store.resetIntervalsToDefault(true);
+      assertEqual(store.getEntryById(e1.id).revisions[2].dueDate, '2026-06-22', 'Reset intervals restores +7 days on pending R3');
+
+      // 9. Search by topic, subject, and date
+      assertEqual(store.searchEntries({ query: 'percent' }).length, 1, 'Search by topic substring');
+      assertEqual(store.searchEntries({ subject: 'GK' }).length, 1, 'Search filter by subject');
+      assertEqual(store.searchEntries({ query: '15-06-2026' }).length, 3, 'Search by DD-MM-YYYY date');
+      assertEqual(store.searchEntries({ query: '13-10-2026' }).length, 3, 'Search matches R7 due date');
+
+      // 10. Statistics
+      var stats = store.getStats('2026-06-16');
+      assertEqual(stats.totalTopics, 4, 'Stats totalTopics = 4');
+      assertEqual(stats.totalQuestions, 100, 'Stats totalQuestions = 100');
+      assertEqual(stats.totalRevisionsCompleted, 2, 'Stats totalRevisionsCompleted = 2');
+      assertEqual(stats.totalRevisionsPending, 26, 'Stats totalRevisionsPending = 26');
+
+      // 11. Export & Import roundtrip
+      var exported = store.exportData();
+      var store2 = StoreFactory.createStore(createMemoryStorage());
+      store2.importData(exported);
+      assertEqual(store2.getEntries().length, 4, 'Import restores all 4 entries');
+
+      // 12. Delete entry (soft-delete tombstone)
+      var deleted = store.deleteEntry(e4.id);
+      assertEqual(deleted, true, 'Delete entry returns true');
+      assertEqual(store.getEntries().length, 3, 'Remaining entries = 3 after delete');
+      assertEqual(store.getEntryById(e4.id), null, 'Deleted entry is hidden from getEntryById');
+
+      // 13. Sync metadata & Two-way Merge (tombstones + newer timestamp wins)
+      assertEqual(store.getSyncMeta().isDirty, true, 'Store marks isDirty after mutations');
+      store.markSynced('2026-12-06T12:00:00.000Z');
+      assertEqual(store.getSyncMeta().isDirty, false, 'markSynced clears isDirty');
+
+      var deviceA = StoreFactory.createStore(createMemoryStorage());
+      var deviceB = StoreFactory.createStore(createMemoryStorage());
+
+      var itemA = deviceA.addEntry({
+        subject: 'Maths',
+        topic: 'Profit and Loss',
+        questions: 20,
+        studyDate: '2026-12-01'
+      });
+      var itemBOnly = deviceB.addEntry({
+        subject: 'English',
+        topic: 'Idioms',
+        questions: 15,
+        studyDate: '2026-12-02'
+      });
+
+      // Merge B into A: A should now have both items and need push for itemA
+      var mergeRes1 = deviceA.mergeWithRemote(deviceB.getState());
+      assertEqual(mergeRes1.changedLocal, true, 'Merge brings remote-only entry to local');
+      assertEqual(mergeRes1.needsPush, true, 'Merge flags needsPush for local-only entry');
+      assertEqual(deviceA.getEntries().length, 2, 'Merged store has both entries');
+
+      // Delete itemA on deviceA with newer timestamp, then merge into deviceB
+      deviceB.mergeWithRemote(deviceA.getState());
+      assertEqual(deviceB.getEntries().length, 2, 'Device B also has both entries');
+      // Ensure deletion timestamp is strictly newer
+      deviceA.deleteEntry(itemA.id);
+      var rawStateA = deviceA.getState();
+      rawStateA.entries.forEach(function (e) {
+        if (e.id === itemA.id) {
+          e.updatedAt = '2099-01-01T00:00:00.000Z';
+          e.deletedAt = '2099-01-01T00:00:00.000Z';
+        }
+      });
+      deviceB.mergeWithRemote(rawStateA);
+      assertEqual(deviceB.getEntries().length, 1, 'Tombstone deletion propagates on merge');
+      assertEqual(deviceB.getEntries()[0].id, itemBOnly.id, 'Remaining entry is itemBOnly');
+
+      // 14. Custom Subjects & Stats exclusion of deleted entries
+      var statsAfterDelete = store.getStats('2026-06-16');
+      assertEqual(statsAfterDelete.totalTopics, 3, 'Stats totalTopics excludes deleted entries');
+
+      store.updateSubjects(['Maths', 'Science', 'Polity']);
+      assertEqual(store.getSubjects().length, 3, 'Custom subjects updated to 3 items');
+      var customEntry = store.addEntry({
+        subject: 'Science',
+        topic: 'Optics',
+        questions: 10,
+        studyDate: '2026-06-25'
+      });
+      assertEqual(customEntry.subject, 'Science', 'Entry created with custom subject');
+      var scienceLog = store.getStudyLogForDate('2026-06-25');
+      assertEqual(scienceLog.groups.length, 1, 'Study Log groups custom subject');
+      assertEqual(scienceLog.groups[0].subject, 'Science', 'Study Log group subject matches custom subject');
+      store.resetSubjectsToDefault();
+      assertEqual(store.getSubjects().length, 4, 'Reset subjects restores 4 defaults');
+
+      // 15. Notification settings
+      store.updateNotificationSettings({ enabled: true, time: '08:30' });
+      var notifCfg = store.getNotificationSettings();
+      assertEqual(notifCfg.enabled, true, 'Notification enabled persisted');
+      assertEqual(notifCfg.time, '08:30', 'Notification time persisted');
+
+      // 16. Malformed backup rejection & Recovery Snapshot
+      var beforeBadImportCount = store.getEntries().length;
+      var badImportThrew = false;
+      try {
+        store.importData(JSON.stringify({ data: { entries: [{ subject: '', topic: 'Bad' }] } }));
+      } catch (e) {
+        badImportThrew = true;
+      }
+      assertEqual(badImportThrew, true, 'Malformed backup entry throws instead of wiping log');
+      assertEqual(store.getEntries().length, beforeBadImportCount, 'Existing entries preserved after failed import');
+
+      var badRevSlotThrew = false;
+      try {
+        store.importData(JSON.stringify({
+          data: {
+            entries: [{
+              subject: 'Maths',
+              topic: 'Test',
+              questions: 5,
+              studyDate: '2026-06-15',
+              revisions: [null]
+            }]
+          }
+        }));
+      } catch (e) {
+        badRevSlotThrew = true;
+      }
+      assertEqual(badRevSlotThrew, true, 'Malformed backup with empty revision slot throws');
+
+      // 17. Per-revision merge (Device A completes R1, Device B completes R2)
+      var dev1 = StoreFactory.createStore(createMemoryStorage());
+      var dev2 = StoreFactory.createStore(createMemoryStorage());
+      var shared = dev1.addEntry({
+        subject: 'Maths',
+        topic: 'Algebra',
+        questions: 30,
+        studyDate: '2026-12-01'
+      });
+      dev2.mergeWithRemote(dev1.getState());
+      dev1.toggleRevision(shared.id, 0, true); // R1 on dev1
+      dev2.toggleRevision(shared.id, 1, true); // R2 on dev2
+      // Make dev2's R2 timestamp slightly newer than dev1's R1
+      dev2.getEntryById(shared.id).revisions[1].updatedAt = '2099-01-01T00:00:00.000Z';
+      dev2.getEntryById(shared.id).updatedAt = '2099-01-01T00:00:00.000Z';
+      dev1.mergeWithRemote(dev2.getState());
+      var mergedShared = dev1.getEntryById(shared.id);
+      assertEqual(mergedShared.revisions[0].completed, true, 'Per-revision merge keeps R1 completed from dev1');
+      assertEqual(mergedShared.revisions[1].completed, true, 'Per-revision merge keeps R2 completed from dev2');
+
+      // 18. Upload race guard (markSynced with stale revision keeps isDirty true)
+      var raceStore = StoreFactory.createStore(createMemoryStorage());
+      raceStore.addEntry({ subject: 'GK', topic: 'History', questions: 10, studyDate: '2026-12-01' });
+      var revDuringUpload = raceStore.getSyncMeta().localRevision;
+      raceStore.addEntry({ subject: 'GK', topic: 'Polity', questions: 10, studyDate: '2026-12-02' });
+      var syncedCleanly = raceStore.markSynced('2026-12-06T12:00:00.000Z', revDuringUpload);
+      assertEqual(syncedCleanly, false, 'markSynced returns false when newer edit happened mid-upload');
+      assertEqual(raceStore.getSyncMeta().isDirty, true, 'isDirty remains true after mid-upload edit');
+
+      // 19. Minimal tombstone & Clear All resetAt propagation
+      var clearStore = StoreFactory.createStore(createMemoryStorage());
+      var secretEntry = clearStore.addEntry({ subject: 'Maths', topic: 'SecretTopic123', questions: 5, studyDate: '2026-12-01' });
+      clearStore.deleteEntry(secretEntry.id);
+      var exportedAfterDel = clearStore.exportData();
+      assertEqual(exportedAfterDel.indexOf('SecretTopic123'), -1, 'Deleted entry strips topic text from export');
+
+      var resetStore = StoreFactory.createStore(createMemoryStorage());
+      resetStore.addEntry({ subject: 'Maths', topic: 'OldTopic', questions: 5, studyDate: '2026-12-01' });
+      var cloudBeforeReset = JSON.parse(resetStore.exportData());
+      resetStore.clearAllData();
+      assertEqual(resetStore.hasRecoverySnapshot(), true, 'Clear All saves recovery snapshot');
+      // Ensure resetAt is strictly newer than cloudBeforeReset
+      resetStore.getState().meta.resetAt = '2099-01-01T00:00:00.000Z';
+      resetStore.mergeWithRemote(cloudBeforeReset);
+      assertEqual(resetStore.getEntries().length, 0, 'Older cloud entries do not resurrect after Clear All');
+      resetStore.restoreRecoverySnapshot();
+      assertEqual(resetStore.getEntries().length, 1, 'Recovery snapshot restores cleared entry');
+
+      // 20. Safe subject names ("constructor", "All") & strict interval ordering
+      var edgeStore = StoreFactory.createStore(createMemoryStorage());
+      edgeStore.updateSubjects(['constructor', 'All']);
+      edgeStore.addEntry({ subject: 'constructor', topic: 'Prototype Safety', questions: 10, studyDate: '2026-12-01' });
+      edgeStore.addEntry({ subject: 'All', topic: 'All Subject', questions: 5, studyDate: '2026-12-01' });
+      assertEqual(edgeStore.getStats('2026-12-01').totalTopics, 2, 'Stats handles "constructor" and "All" subjects');
+      assertEqual(edgeStore.searchEntries({ subject: 'All' }).length, 1, 'Search filters custom subject named "All"');
+      assertEqual(edgeStore.searchEntries({ subject: '__ALL__' }).length, 2, 'Search __ALL__ returns all subjects');
+
+      var dupIntervalThrew = false;
+      try {
+        edgeStore.updateIntervals([1, 3, 3, 15, 30, 60, 120], false);
+      } catch (e) {
+        dupIntervalThrew = true;
+      }
+      assertEqual(dupIntervalThrew, true, 'Duplicate intervals rejected');
+
+      var overdueList = edgeStore.getOverdueRevisions('2026-12-05');
+      assert(overdueList.length > 0, 'getOverdueRevisions returns missed revisions');
+
+      // 21. Duplicate entry IDs rejected in backup validation
+      var dupIdThrew = false;
+      try {
+        edgeStore.validateBackup(JSON.stringify({
+          data: {
+            entries: [
+              { id: 'dup_1', subject: 'Maths', topic: 'A', questions: 5, studyDate: '2026-12-01' },
+              { id: 'dup_1', subject: 'Maths', topic: 'B', questions: 5, studyDate: '2026-12-02' }
+            ]
+          }
+        }));
+      } catch (e) {
+        dupIdThrew = true;
+      }
+      assertEqual(dupIdThrew, true, 'Duplicate entry IDs rejected by validateBackup');
+
+      // 22. Reschedule on Device A + Completion on Device B preserves both
+      var schedA = StoreFactory.createStore(createMemoryStorage());
+      var schedB = StoreFactory.createStore(createMemoryStorage());
+      var schedEntry = schedA.addEntry({ subject: 'Maths', topic: 'Geometry', questions: 20, studyDate: '2026-12-01' });
+      schedB.mergeWithRemote(schedA.getState());
+      schedB.toggleRevision(schedEntry.id, 0, true); // Completed R1 on B
+      schedB.getEntryById(schedEntry.id).revisions[0].completedUpdatedAt = '2099-01-01T10:00:00.000Z';
+      schedA.updateEntry(schedEntry.id, { studyDate: '2026-12-05' }); // Rescheduled on A later
+      schedA.getEntryById(schedEntry.id).revisions[0].scheduleUpdatedAt = '2099-01-01T11:00:00.000Z';
+      schedA.getEntryById(schedEntry.id).updatedAt = '2099-01-01T11:00:00.000Z';
+      schedA.mergeWithRemote(schedB.getState());
+      var mergedGeom = schedA.getEntryById(schedEntry.id);
+      assertEqual(mergedGeom.revisions[0].dueDate, '2026-12-06', 'Reschedule dueDate preserved on merge');
+      assertEqual(mergedGeom.revisions[0].completed, true, 'Independent R1 completion preserved after reschedule');
+
+      // 23. Restoring snapshot supersedes remote resetAt even under 2-minute clock skew
+      var recStore = StoreFactory.createStore(createMemoryStorage());
+      recStore.addEntry({ subject: 'English', topic: 'Grammar', questions: 15, studyDate: '2026-12-01' });
+      recStore.clearAllData();
+      var remoteWithReset = JSON.parse(recStore.exportData());
+      // Remote resetAt is 2 minutes in the future relative to restoring device clock
+      remoteWithReset.data.meta.resetAt = new Date(Date.now() + 120000).toISOString();
+      recStore.restoreRecoverySnapshot();
+      var postRestoreMerge = recStore.mergeWithRemote(remoteWithReset);
+      assertEqual(recStore.getEntries().length, 1, 'Restored snapshot survives merge with future-clock remote reset');
+      assertEqual(postRestoreMerge.needsPush, true, 'Restored snapshot flags needsPush after future-clock remote reset');
+
+      // 24. Deleted entry after reset preserves epoch and stays deleted on merge
+      var delAfterReset = StoreFactory.createStore(createMemoryStorage());
+      delAfterReset.clearAllData();
+      var postResetEntry = delAfterReset.addEntry({ subject: 'Maths', topic: 'PostReset', questions: 5, studyDate: '2026-12-01' });
+      var backupWithPostReset = JSON.parse(delAfterReset.exportData());
+      delAfterReset.deleteEntry(postResetEntry.id);
+      delAfterReset.mergeWithRemote(backupWithPostReset);
+      assertEqual(delAfterReset.getEntries().length, 0, 'Deleted entry after reset stays deleted on merge');
+
+      // 25. Second Clear All after snapshot restore advances resetEpoch past restored entries
+      var dblReset = StoreFactory.createStore(createMemoryStorage());
+      dblReset.addEntry({ subject: 'GK', topic: 'PreClear', questions: 5, studyDate: '2026-12-01' });
+      dblReset.clearAllData();
+      dblReset.restoreRecoverySnapshot();
+      var backupRestored = JSON.parse(dblReset.exportData());
+      dblReset.clearAllData();
+      dblReset.mergeWithRemote(backupRestored);
+      assertEqual(dblReset.getEntries().length, 0, 'Second Clear All supersedes restored entry epoch');
+
+      var summary = 'TOTAL: ' + (passed + failed) + ' | PASSED: ' + passed + ' | FAILED: ' + failed;
+      document.getElementById('test-output').textContent = summary + '\n\n' + logs.join('\n');
+      document.title = (failed === 0 ? 'ALL_TESTS_PASSED' : 'TESTS_FAILED') + ' (' + passed + '/' + (passed + failed) + ')';
+    })();
+  </script>
+</body>
+</html>

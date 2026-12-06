@@ -1,0 +1,6 @@
+.DS_Store
+node_modules/
+native/capacitor/www/
+native/capacitor/android/
+native/tauri/www/
+native/tauri/src-tauri/target/

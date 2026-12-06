@@ -1,0 +1,513 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0b0f17" />
+  <meta name="description" content="Personal SSC exam study diary and spaced-revision scheduler. Offline-first, fast, and distraction-free." />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>SSC Smart Revision Tracker</title>
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="icon" type="image/svg+xml" href="icons/icon.svg" />
+  <link rel="apple-touch-icon" href="icons/icon-192.png" />
+  <link rel="stylesheet" href="css/styles.css" />
+  <script defer src="js/date-utils.js"></script>
+  <script defer src="js/idb-storage.js"></script>
+  <script defer src="js/store.js"></script>
+  <script defer src="js/sync-gdrive.js"></script>
+  <script defer src="js/notifications.js"></script>
+  <script defer src="js/ui.js"></script>
+  <script defer src="js/app.js"></script>
+  <script async defer src="https://accounts.google.com/gsi/client"></script>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top App Bar -->
+    <header class="top-bar">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20" />
+            <path d="m9 10 2 2 4-4" />
+          </svg>
+        </span>
+        <div>
+          <h1 class="brand-title">SSC Revision</h1>
+          <p class="brand-subtitle" id="header-subtitle">Daily Timeline</p>
+        </div>
+      </div>
+
+      <div class="header-actions" id="timeline-header-actions">
+        <button type="button" class="btn btn-primary btn-sm desktop-add-btn" id="btn-desktop-add">+ Add Study</button>
+        <button type="button" class="pill-btn sync-header-pill hidden" id="btn-header-sync" title="Google Drive Backup Status">Synced</button>
+        <button type="button" class="pill-btn hidden" id="btn-jump-today" title="Jump to Today">Today</button>
+        <button type="button" class="icon-btn" id="btn-go-to-date" aria-label="Go To Date" title="Go To Date (Day / Month / Year)">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="9" />
+            <path d="M12 7v5l3 2" />
+          </svg>
+        </button>
+        <button type="button" class="icon-btn" id="btn-open-calendar" aria-label="Open Calendar" title="Monthly Calendar">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="4" width="18" height="18" rx="2" ry="2" />
+            <line x1="16" y1="2" x2="16" y2="6" />
+            <line x1="8" y1="2" x2="8" y2="6" />
+            <line x1="3" y1="10" x2="21" y2="10" />
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <div class="storage-error-banner hidden" id="storage-error-banner" role="alert">
+      <span id="storage-error-text">Unable to save locally. Export a JSON backup to prevent data loss.</span>
+    </div>
+
+    <!-- Main Content Views -->
+    <main class="main-content" id="main-content">
+      <!-- VIEW 1: DAILY TIMELINE (Default) -->
+      <section class="view active" id="view-timeline" aria-label="Daily Timeline View">
+        <!-- Date Navigation Bar -->
+        <div class="date-nav-card" id="date-nav-card">
+          <button type="button" class="date-nav-arrow" id="btn-prev-day" aria-label="Previous Day">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="15 18 9 12 15 6" />
+            </svg>
+            <span id="label-prev-day" class="arrow-date-label">05 Dec</span>
+          </button>
+
+          <button type="button" class="date-nav-center" id="btn-center-date" title="Tap to pick a date">
+            <span class="date-relative-badge" id="label-relative-day">Today</span>
+            <span class="date-main-text" id="label-selected-date">06 Dec 2026</span>
+            <span class="date-swipe-hint">Swipe left or right to change day</span>
+          </button>
+
+          <button type="button" class="date-nav-arrow date-nav-arrow-right" id="btn-next-day" aria-label="Next Day">
+            <span id="label-next-day" class="arrow-date-label">07 Dec</span>
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="9 18 15 12 9 6" />
+            </svg>
+          </button>
+        </div>
+
+        <!-- Swipeable Timeline Container -->
+        <div class="timeline-swipe-area" id="timeline-swipe-area">
+          <!-- Overdue Catch-up Section (shown on Today when overdue revisions exist) -->
+          <section class="timeline-section overdue-section hidden" id="overdue-section" aria-labelledby="heading-overdue">
+            <div class="section-header">
+              <div class="section-title-group">
+                <h2 class="section-title" id="heading-overdue">Overdue Revisions</h2>
+                <span class="section-count section-count-warn" id="overdue-count">0 overdue</span>
+              </div>
+              <button type="button" class="text-btn" id="btn-toggle-overdue" aria-expanded="false">Show</button>
+            </div>
+            <div id="overdue-container" class="hidden"></div>
+          </section>
+
+          <!-- Section 1: Study Log -->
+          <section class="timeline-section" aria-labelledby="heading-study-log">
+            <div class="section-header">
+              <div class="section-title-group">
+                <h2 class="section-title" id="heading-study-log">Study Log</h2>
+                <span class="section-count" id="study-log-count">0 topics</span>
+              </div>
+              <button type="button" class="text-btn" id="btn-add-for-day">+ Add Entry</button>
+            </div>
+            <div id="study-log-container"></div>
+          </section>
+
+          <!-- Section 2: Revisions Due (Main Focus) -->
+          <section class="timeline-section timeline-section-focus" aria-labelledby="heading-revisions-due">
+            <div class="section-header">
+              <div class="section-title-group">
+                <h2 class="section-title" id="heading-revisions-due">Revisions Due</h2>
+                <span class="section-count section-count-accent" id="revisions-due-count">0 due</span>
+              </div>
+              <span class="section-meta" id="revisions-due-meta"></span>
+            </div>
+            <div id="revisions-due-container"></div>
+          </section>
+        </div>
+      </section>
+
+      <!-- VIEW 2: SEARCH -->
+      <section class="view" id="view-search" aria-label="Search Study Entries">
+        <div class="search-panel">
+          <div class="search-input-wrap">
+            <svg class="search-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="11" cy="11" r="8" />
+              <line x1="21" y1="21" x2="16.65" y2="16.65" />
+            </svg>
+            <input
+              type="search"
+              id="search-query-input"
+              class="input-control search-input"
+              placeholder="Search topic, subject, or date (15-06-2026)..."
+              autocomplete="off"
+            />
+            <button type="button" class="clear-inline-btn hidden" id="btn-clear-search-query" aria-label="Clear search">&times;</button>
+          </div>
+
+          <div class="filter-row">
+            <div class="chip-group" id="search-subject-chips" role="group" aria-label="Filter by subject">
+              <button type="button" class="chip active" data-subject="All">All</button>
+              <button type="button" class="chip" data-subject="Maths">Maths</button>
+              <button type="button" class="chip" data-subject="Reasoning">Reasoning</button>
+              <button type="button" class="chip" data-subject="English">English</button>
+              <button type="button" class="chip" data-subject="GK">GK</button>
+            </div>
+          </div>
+
+          <div class="search-date-row">
+            <label for="search-date-input" class="search-date-label">Filter by date:</label>
+            <input type="date" id="search-date-input" class="input-control input-compact" />
+            <button type="button" class="text-btn hidden" id="btn-clear-search-date">Clear</button>
+          </div>
+        </div>
+
+        <div class="search-meta-bar">
+          <span id="search-results-count" aria-live="polite">0 topics found</span>
+        </div>
+        <div id="search-results-container" class="card-list"></div>
+      </section>
+
+      <!-- VIEW 3: STATISTICS -->
+      <section class="view" id="view-stats" aria-label="Study Statistics">
+        <div id="stats-container"></div>
+      </section>
+
+      <!-- VIEW 4: SETTINGS -->
+      <section class="view" id="view-settings" aria-label="Settings">
+        <div class="settings-stack">
+          <div class="panel-card">
+            <h2 class="panel-title">Revision Intervals</h2>
+            <p class="panel-desc">
+              Configure how many days after the Original Study Date each revision (R1–R7) is scheduled.
+            </p>
+            <form id="intervals-form" class="intervals-form">
+              <div class="intervals-grid" id="intervals-inputs-grid"></div>
+              <label class="checkbox-row">
+                <input type="checkbox" id="chk-apply-existing-pending" checked />
+                <span>Recalculate pending revisions for existing topics</span>
+              </label>
+              <div class="form-actions-row">
+                <button type="button" class="btn btn-secondary" id="btn-reset-intervals">Reset Defaults</button>
+                <button type="submit" class="btn btn-primary">Save Intervals</button>
+              </div>
+            </form>
+          </div>
+
+          <div class="panel-card">
+            <h2 class="panel-title">Subjects</h2>
+            <p class="panel-desc">
+              Customize the subjects shown when logging study entries and filtering search.
+            </p>
+            <div class="subject-tag-list" id="settings-subjects-list"></div>
+            <div class="subject-add-row">
+              <input
+                type="text"
+                id="input-new-subject"
+                class="input-control input-compact"
+                placeholder="Add subject (e.g. Science, Polity)..."
+                maxlength="32"
+                autocomplete="off"
+              />
+              <button type="button" class="btn btn-secondary btn-sm" id="btn-add-subject">Add</button>
+              <button type="button" class="btn btn-secondary btn-sm" id="btn-reset-subjects">Defaults</button>
+            </div>
+          </div>
+
+          <div class="panel-card">
+            <h2 class="panel-title">Daily Reminders</h2>
+            <p class="panel-desc">
+              Fires a notification while the app or browser tab is open when revisions are due today. Closed-app delivery requires native platform scheduling.
+            </p>
+            <form id="notifications-form" class="intervals-form">
+              <label class="checkbox-row">
+                <input type="checkbox" id="chk-notif-enabled" />
+                <span>Enable daily revision reminder</span>
+              </label>
+              <div class="reminder-row">
+                <label for="input-notif-time" class="search-date-label">Reminder time:</label>
+                <input type="time" id="input-notif-time" class="input-control input-compact" value="09:00" />
+                <button type="submit" class="btn btn-primary btn-sm">Save</button>
+                <button type="button" class="btn btn-secondary btn-sm" id="btn-test-notif">Test</button>
+              </div>
+              <div class="gdrive-status-meta" id="notif-permission-status"></div>
+            </form>
+          </div>
+
+          <div class="panel-card">
+            <h2 class="panel-title">Google Drive Backup</h2>
+            <p class="panel-desc">
+              Automatically back up and sync your study log to your personal Google Drive app folder whenever you open the app or make changes.
+            </p>
+            <div class="gdrive-status-box" id="gdrive-status-box">
+              <div class="gdrive-status-row">
+                <span class="sync-status-badge sync-status-disconnected" id="gdrive-status-badge">Not Connected</span>
+                <span class="gdrive-account-email" id="gdrive-account-email"></span>
+              </div>
+              <div class="gdrive-status-meta" id="gdrive-status-meta">Connect your Google account to enable cloud backup.</div>
+            </div>
+
+            <div class="gdrive-client-config" id="gdrive-client-config">
+              <label class="field-label" for="input-gdrive-client-id">Google OAuth Client ID</label>
+              <div class="gdrive-client-row">
+                <input
+                  type="text"
+                  id="input-gdrive-client-id"
+                  class="input-control input-compact"
+                  placeholder="1234567890-abc...apps.googleusercontent.com"
+                  autocomplete="off"
+                />
+                <button type="button" class="btn btn-secondary btn-sm" id="btn-save-gdrive-client-id">Save</button>
+              </div>
+            </div>
+
+            <div class="backup-actions">
+              <button type="button" class="btn btn-primary" id="btn-gdrive-connect">Connect Google Drive</button>
+              <button type="button" class="btn btn-secondary hidden" id="btn-gdrive-sync-now">Sync Now</button>
+              <button type="button" class="btn btn-danger-outline hidden" id="btn-gdrive-disconnect">Disconnect</button>
+            </div>
+          </div>
+
+          <div class="panel-card">
+            <h2 class="panel-title">Local Backup &amp; Restore</h2>
+            <p class="panel-desc">
+              Your study records are stored offline on this device. Export a JSON backup anytime for safekeeping.
+            </p>
+            <div class="backup-actions">
+              <button type="button" class="btn btn-secondary" id="btn-export-data">Export JSON Backup</button>
+              <button type="button" class="btn btn-secondary" id="btn-import-data">Import JSON Backup</button>
+              <input type="file" id="input-import-data" accept=".json,application/json" hidden />
+              <button type="button" class="btn btn-secondary hidden" id="btn-restore-recovery">Restore Previous Snapshot</button>
+            </div>
+          </div>
+
+          <div class="panel-card panel-danger">
+            <h2 class="panel-title">Reset Data</h2>
+            <p class="panel-desc">
+              Permanently remove all study entries and reset revision intervals to defaults.
+            </p>
+            <button type="button" class="btn btn-danger-outline" id="btn-clear-all-data">Clear All Study Data</button>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Floating Add Study Entry Button -->
+    <button type="button" class="fab" id="btn-fab-add" aria-label="Add Study Entry">
+      <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+        <line x1="12" y1="5" x2="12" y2="19" />
+        <line x1="5" y1="12" x2="19" y2="12" />
+      </svg>
+      <span class="fab-label">Add Study</span>
+    </button>
+
+    <!-- Bottom Navigation -->
+    <nav class="bottom-nav" aria-label="Primary Navigation">
+      <button type="button" class="nav-item active" data-view="timeline" aria-current="page">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M3 12h18" />
+          <path d="M3 6h18" />
+          <path d="M3 18h18" />
+        </svg>
+        <span>Timeline</span>
+      </button>
+      <button type="button" class="nav-item" data-view="search">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="11" cy="11" r="8" />
+          <line x1="21" y1="21" x2="16.65" y2="16.65" />
+        </svg>
+        <span>Search</span>
+      </button>
+      <button type="button" class="nav-item" data-view="stats">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <line x1="18" y1="20" x2="18" y2="10" />
+          <line x1="12" y1="20" x2="12" y2="4" />
+          <line x1="6" y1="20" x2="6" y2="14" />
+        </svg>
+        <span>Stats</span>
+      </button>
+      <button type="button" class="nav-item" data-view="settings">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="3" />
+          <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
+        </svg>
+        <span>Settings</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- MODAL: ADD / EDIT STUDY ENTRY -->
+  <div class="modal-backdrop hidden" id="modal-entry" role="dialog" aria-modal="true" aria-labelledby="modal-entry-title">
+    <div class="modal-sheet">
+      <div class="modal-header">
+        <h2 class="modal-title" id="modal-entry-title">Add Study Entry</h2>
+        <button type="button" class="icon-btn" data-close-modal="modal-entry" aria-label="Close">&times;</button>
+      </div>
+      <form id="entry-form" class="modal-body">
+        <input type="hidden" id="entry-id-input" />
+
+        <div class="field-group">
+          <label class="field-label">Subject</label>
+          <div class="subject-picker" id="entry-subject-picker">
+            <button type="button" class="subject-option active" data-subject="Maths">Maths</button>
+            <button type="button" class="subject-option" data-subject="Reasoning">Reasoning</button>
+            <button type="button" class="subject-option" data-subject="English">English</button>
+            <button type="button" class="subject-option" data-subject="GK">GK</button>
+          </div>
+        </div>
+
+        <div class="field-group">
+          <label class="field-label" for="entry-topic-input">Topic Name</label>
+          <input
+            type="text"
+            id="entry-topic-input"
+            class="input-control"
+            placeholder="e.g. Percentage, Blood Relation, Synonyms..."
+            list="topic-suggestions-list"
+            required
+            autocomplete="off"
+          />
+          <datalist id="topic-suggestions-list"></datalist>
+        </div>
+
+        <div class="field-row">
+          <div class="field-group">
+            <label class="field-label" for="entry-questions-input">Questions Studied</label>
+            <input
+              type="number"
+              id="entry-questions-input"
+              class="input-control"
+              min="0"
+              max="9999"
+              inputmode="numeric"
+              placeholder="25"
+              required
+            />
+          </div>
+
+          <div class="field-group">
+            <label class="field-label" for="entry-date-input">Original Study Date</label>
+            <input
+              type="date"
+              id="entry-date-input"
+              class="input-control"
+              required
+            />
+            <span class="field-hint" id="entry-date-formatted-hint"></span>
+          </div>
+        </div>
+
+        <details class="schedule-preview" id="entry-schedule-preview" open>
+          <summary class="schedule-preview-title">Generated Revision Dates</summary>
+          <div class="schedule-preview-pills" id="entry-schedule-pills"></div>
+        </details>
+
+        <p class="form-error hidden" id="entry-form-error"></p>
+
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-close-modal="modal-entry">Cancel</button>
+          <button type="submit" class="btn btn-primary" id="btn-save-entry">Save Entry</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: TOPIC DETAIL -->
+  <div class="modal-backdrop hidden" id="modal-detail" role="dialog" aria-modal="true" aria-labelledby="detail-topic-title">
+    <div class="modal-sheet modal-sheet-tall">
+      <div class="modal-header">
+        <div class="detail-header-meta">
+          <span class="subject-badge" id="detail-subject-badge">Maths</span>
+          <h2 class="modal-title" id="detail-topic-title">Topic Name</h2>
+        </div>
+        <button type="button" class="icon-btn" data-close-modal="modal-detail" aria-label="Close">&times;</button>
+      </div>
+      <div class="modal-body" id="detail-modal-body"></div>
+      <div class="modal-footer modal-footer-between">
+        <button type="button" class="btn btn-danger-outline" id="btn-detail-delete">Delete</button>
+        <button type="button" class="btn btn-secondary" id="btn-detail-edit">Edit Entry</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: MONTHLY CALENDAR -->
+  <div class="modal-backdrop hidden" id="modal-calendar" role="dialog" aria-modal="true" aria-labelledby="calendar-month-title">
+    <div class="modal-sheet">
+      <div class="modal-header">
+        <h2 class="modal-title" id="calendar-month-title">December 2026</h2>
+        <button type="button" class="icon-btn" data-close-modal="modal-calendar" aria-label="Close">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="calendar-controls">
+          <button type="button" class="btn btn-secondary btn-sm" id="btn-cal-prev-month">&larr; Prev</button>
+          <button type="button" class="btn btn-secondary btn-sm" id="btn-cal-today">Today</button>
+          <button type="button" class="btn btn-secondary btn-sm" id="btn-cal-next-month">Next &rarr;</button>
+        </div>
+        <div class="calendar-weekdays">
+          <span>Sun</span><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span>
+        </div>
+        <div class="calendar-grid" id="calendar-grid"></div>
+        <div class="calendar-legend">
+          <span><i class="dot dot-study"></i> Studied</span>
+          <span><i class="dot dot-pending"></i> Revision Due</span>
+          <span><i class="dot dot-done"></i> All Done</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: GO TO DATE (Day / Month / Year) -->
+  <div class="modal-backdrop hidden" id="modal-goto-date" role="dialog" aria-modal="true" aria-labelledby="goto-date-title">
+    <div class="modal-sheet">
+      <div class="modal-header">
+        <h2 class="modal-title" id="goto-date-title">Go To Date</h2>
+        <button type="button" class="icon-btn" data-close-modal="modal-goto-date" aria-label="Close">&times;</button>
+      </div>
+      <form id="goto-date-form" class="modal-body">
+        <p class="panel-desc">Jump directly to any date without swiping.</p>
+        <div class="goto-dmy-grid">
+          <div class="field-group">
+            <label class="field-label" for="goto-day-select">Day</label>
+            <select id="goto-day-select" class="input-control"></select>
+          </div>
+          <div class="field-group">
+            <label class="field-label" for="goto-month-select">Month</label>
+            <select id="goto-month-select" class="input-control"></select>
+          </div>
+          <div class="field-group">
+            <label class="field-label" for="goto-year-select">Year</label>
+            <select id="goto-year-select" class="input-control"></select>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" id="btn-goto-today">Today</button>
+          <button type="submit" class="btn btn-primary">Go To Date</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: CONFIRMATION -->
+  <div class="modal-backdrop hidden" id="modal-confirm" role="dialog" aria-modal="true" aria-labelledby="confirm-title">
+    <div class="modal-sheet modal-sheet-sm">
+      <div class="modal-header">
+        <h2 class="modal-title" id="confirm-title">Confirm Delete</h2>
+        <button type="button" class="icon-btn" data-close-modal="modal-confirm" aria-label="Close">&times;</button>
+      </div>
+      <div class="modal-body">
+        <p class="confirm-message" id="confirm-message"></p>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-close-modal="modal-confirm">Cancel</button>
+        <button type="button" class="btn btn-danger" id="btn-confirm-ok">Delete</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div class="toast hidden" id="toast" role="status" aria-live="polite"></div>
+</body>
+</html>
