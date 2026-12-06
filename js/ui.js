@@ -125,6 +125,10 @@
       modalEntryTitle: document.getElementById('modal-entry-title'),
       entryForm: document.getElementById('entry-form'),
       entryIdInput: document.getElementById('entry-id-input'),
+      entryDraftBanner: document.getElementById('entry-draft-banner'),
+      entryDraftBannerText: document.getElementById('entry-draft-banner-text'),
+      btnResumeDraft: document.getElementById('btn-resume-draft'),
+      btnDiscardDraft: document.getElementById('btn-discard-draft'),
       entrySubjectPicker: document.getElementById('entry-subject-picker'),
       entryTopicInput: document.getElementById('entry-topic-input'),
       topicSuggestionsList: document.getElementById('topic-suggestions-list'),
@@ -263,8 +267,16 @@
         settings: 'Settings'
       };
       els.headerSubtitle.textContent = subtitles[viewName] || 'Daily Timeline';
-      els.timelineHeaderActions.classList.toggle('hidden', viewName !== 'timeline');
+      var isTimeline = viewName === 'timeline';
+      els.btnGoToDate.classList.toggle('hidden', !isTimeline);
+      els.btnOpenCalendar.classList.toggle('hidden', !isTimeline);
+      if (!isTimeline) {
+        els.btnJumpToday.classList.add('hidden');
+      }
       els.btnFabAdd.classList.toggle('hidden', viewName === 'settings');
+      if (els.btnDesktopAdd) {
+        els.btnDesktopAdd.classList.toggle('hidden', viewName === 'settings');
+      }
 
       renderActiveView();
       if (typeof window.scrollTo === 'function') {
@@ -316,8 +328,12 @@
       var prevISO = DateUtils.addDaysISO(state.selectedDate, -1);
       var nextISO = DateUtils.addDaysISO(state.selectedDate, 1);
 
-      els.labelPrevDay.textContent = DateUtils.formatShortDate(prevISO, false);
-      els.labelNextDay.textContent = DateUtils.formatShortDate(nextISO, false);
+      var prevLabel = DateUtils.formatShortDate(prevISO, false);
+      var nextLabel = DateUtils.formatShortDate(nextISO, false);
+      els.labelPrevDay.textContent = prevLabel;
+      els.labelNextDay.textContent = nextLabel;
+      els.btnPrevDay.setAttribute('aria-label', prevLabel + ', previous day');
+      els.btnNextDay.setAttribute('aria-label', nextLabel + ', next day');
       els.labelSelectedDate.textContent = DateUtils.formatDisplayDate(state.selectedDate);
       els.labelRelativeDay.textContent = DateUtils.getRelativeDayLabel(state.selectedDate, todayISO);
       els.btnJumpToday.classList.toggle('hidden', state.selectedDate === todayISO);
@@ -571,11 +587,31 @@
       els.btnSaveEntry.textContent = 'Save Entry';
       els.entryIdInput.value = '';
       var defaultSubjects = store.getSubjects();
+      var targetDate = defaultDateISO || state.selectedDate || DateUtils.getTodayISO();
       var draft = state.entryDraft;
-      setEntryModalSubject((draft && draft.subject) || defaultSubjects[0] || 'Maths');
-      els.entryTopicInput.value = (draft && draft.topic) || '';
-      els.entryQuestionsInput.value = (draft && draft.questions) || '';
-      els.entryDateInput.value = (draft && draft.studyDate) || defaultDateISO || state.selectedDate || DateUtils.getTodayISO();
+
+      if (draft && draft.studyDate === targetDate) {
+        setEntryModalSubject(draft.subject || defaultSubjects[0] || 'Maths');
+        els.entryTopicInput.value = draft.topic || '';
+        els.entryQuestionsInput.value = draft.questions || '';
+        els.entryDateInput.value = targetDate;
+        if (els.entryDraftBanner) els.entryDraftBanner.classList.add('hidden');
+      } else {
+        setEntryModalSubject(defaultSubjects[0] || 'Maths');
+        els.entryTopicInput.value = '';
+        els.entryQuestionsInput.value = '';
+        els.entryDateInput.value = targetDate;
+        if (els.entryDraftBanner && els.entryDraftBannerText) {
+          if (draft) {
+            els.entryDraftBannerText.textContent =
+              'Unsaved draft for ' + DateUtils.formatDisplayDate(draft.studyDate) + '.';
+            els.entryDraftBanner.classList.remove('hidden');
+          } else {
+            els.entryDraftBanner.classList.add('hidden');
+          }
+        }
+      }
+
       els.entryFormError.classList.add('hidden');
       if (els.entrySchedulePreview) {
         els.entrySchedulePreview.open = window.innerHeight >= 520;
@@ -590,6 +626,7 @@
     function openEditEntryModal(entryId) {
       var entry = store.getEntryById(entryId);
       if (!entry) return;
+      if (els.entryDraftBanner) els.entryDraftBanner.classList.add('hidden');
       els.modalEntryTitle.textContent = 'Edit Study Entry';
       els.btnSaveEntry.textContent = 'Update Entry';
       els.entryIdInput.value = entry.id;
@@ -1088,6 +1125,28 @@
         openAddEntryModal(state.selectedDate);
       });
 
+      if (els.btnResumeDraft) {
+        els.btnResumeDraft.addEventListener('click', function () {
+          if (!state.entryDraft) return;
+          var d = state.entryDraft;
+          setEntryModalSubject(d.subject || store.getSubjects()[0] || 'Maths');
+          els.entryTopicInput.value = d.topic || '';
+          els.entryQuestionsInput.value = d.questions || '';
+          els.entryDateInput.value = d.studyDate || state.selectedDate;
+          updateEntrySchedulePreview();
+          if (els.entryDraftBanner) els.entryDraftBanner.classList.add('hidden');
+          els.entryTopicInput.focus();
+        });
+      }
+
+      if (els.btnDiscardDraft) {
+        els.btnDiscardDraft.addEventListener('click', function () {
+          state.entryDraft = null;
+          if (els.entryDraftBanner) els.entryDraftBanner.classList.add('hidden');
+          els.entryTopicInput.focus();
+        });
+      }
+
       // Entry Modal Subject Picker & Draft Preservation
       els.entrySubjectPicker.addEventListener('click', function (e) {
         var btn = e.target.closest('.subject-option');
@@ -1171,8 +1230,13 @@
               if (nextBtn) {
                 nextBtn.focus();
               } else if (containerEl.id === 'overdue-container') {
-                var firstOverdue = containerEl.querySelector('[data-toggle-rev]') || els.btnToggleOverdue;
-                if (firstOverdue) firstOverdue.focus();
+                var firstOverdue = containerEl.querySelector('[data-toggle-rev]');
+                if (firstOverdue) {
+                  firstOverdue.focus();
+                } else {
+                  var fallbackFocus = document.getElementById('btn-add-for-day') || els.btnNextDay;
+                  if (fallbackFocus) fallbackFocus.focus();
+                }
               }
             }
           } catch (err) {

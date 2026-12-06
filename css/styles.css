@@ -12,6 +12,7 @@
   --text-muted: #94a3b8;
 
   --accent: #2563eb;
+  --accent-text: #93c5fd;
   --accent-soft: rgba(37, 99, 235, 0.22);
   --accent-hover: #1d4ed8;
 
@@ -250,7 +251,7 @@ button {
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.06em;
-  color: var(--accent);
+  color: var(--accent-text);
   margin-bottom: 2px;
 }
 
@@ -366,7 +367,7 @@ button {
 .text-btn {
   border: none;
   background: transparent;
-  color: var(--accent);
+  color: var(--accent-text);
   font-size: 13px;
   font-weight: 600;
   padding: 4px 6px;
@@ -970,7 +971,7 @@ button {
 .interval-field label {
   font-size: 13px;
   font-weight: 700;
-  color: var(--accent);
+  color: var(--accent-text);
   min-width: 26px;
 }
 
@@ -1802,4 +1803,28 @@ button {
   .overdue-section {
     grid-column: 1 / -1;
   }
+}
+
+/* Draft Conflict Banner */
+.draft-banner {
+  background: var(--amber-soft);
+  border: 1px solid rgba(245, 158, 11, 0.35);
+  border-radius: var(--radius-md);
+  padding: 10px 12px;
+  margin-bottom: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.draft-banner-text {
+  font-size: 13px;
+  color: var(--text);
+  font-weight: 500;
+}
+
+.draft-banner-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
 }

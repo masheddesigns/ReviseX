@@ -69,7 +69,7 @@
       <section class="view active" id="view-timeline" aria-label="Daily Timeline View">
         <!-- Date Navigation Bar -->
         <div class="date-nav-card" id="date-nav-card">
-          <button type="button" class="date-nav-arrow" id="btn-prev-day" aria-label="Previous Day">
+          <button type="button" class="date-nav-arrow" id="btn-prev-day" aria-label="05 Dec, previous day">
             <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
               <polyline points="15 18 9 12 15 6" />
             </svg>
@@ -82,7 +82,7 @@
             <span class="date-swipe-hint">Swipe left or right to change day</span>
           </button>
 
-          <button type="button" class="date-nav-arrow date-nav-arrow-right" id="btn-next-day" aria-label="Next Day">
+          <button type="button" class="date-nav-arrow date-nav-arrow-right" id="btn-next-day" aria-label="07 Dec, next day">
             <span id="label-next-day" class="arrow-date-label">07 Dec</span>
             <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
               <polyline points="9 18 15 12 9 6" />
@@ -348,6 +348,14 @@
       </div>
       <form id="entry-form" class="modal-body">
         <input type="hidden" id="entry-id-input" />
+
+        <div class="draft-banner hidden" id="entry-draft-banner" role="status">
+          <span class="draft-banner-text" id="entry-draft-banner-text">You have an unsaved draft from another date.</span>
+          <div class="draft-banner-actions">
+            <button type="button" class="btn btn-secondary btn-sm" id="btn-resume-draft">Resume Draft</button>
+            <button type="button" class="btn btn-secondary btn-sm" id="btn-discard-draft">Discard</button>
+          </div>
+        </div>
 
         <div class="field-group">
           <label class="field-label">Subject</label>
