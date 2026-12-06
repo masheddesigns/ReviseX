@@ -26,7 +26,8 @@
       searchLimit: 50,
       overdueLimit: 30,
       overdueExpanded: false,
-      entryDraft: null,
+      entryDrafts: Object.create(null),
+      pendingDraftDate: null,
       lastFocusedElement: null,
       confirmAction: null
     };
@@ -347,11 +348,13 @@
       if (!els.overdueSection || !els.overdueContainer) return;
       if (state.selectedDate !== todayISO) {
         els.overdueSection.classList.add('hidden');
+        els.overdueContainer.innerHTML = '';
         return;
       }
       var overdue = store.getOverdueRevisions(todayISO);
       if (overdue.length === 0) {
         els.overdueSection.classList.add('hidden');
+        els.overdueContainer.innerHTML = '';
         return;
       }
       var visible = overdue.slice(0, state.overdueLimit);
@@ -568,18 +571,29 @@
 
     function saveAddEntryDraft() {
       if (els.entryIdInput.value) return;
+      var dateKey = els.entryDateInput.value || state.selectedDate || DateUtils.getTodayISO();
       var topic = els.entryTopicInput.value;
       var questions = els.entryQuestionsInput.value;
       if (!topic && !questions) {
-        state.entryDraft = null;
+        delete state.entryDrafts[dateKey];
         return;
       }
-      state.entryDraft = {
+      state.entryDrafts[dateKey] = {
         subject: state.entryModalSubject,
         topic: topic,
         questions: questions,
-        studyDate: els.entryDateInput.value
+        studyDate: dateKey
       };
+    }
+
+    function getOtherDraft(targetDate) {
+      var keys = Object.keys(state.entryDrafts);
+      for (var i = 0; i < keys.length; i++) {
+        if (keys[i] !== targetDate && state.entryDrafts[keys[i]]) {
+          return state.entryDrafts[keys[i]];
+        }
+      }
+      return null;
     }
 
     function openAddEntryModal(defaultDateISO) {
@@ -588,28 +602,29 @@
       els.entryIdInput.value = '';
       var defaultSubjects = store.getSubjects();
       var targetDate = defaultDateISO || state.selectedDate || DateUtils.getTodayISO();
-      var draft = state.entryDraft;
+      var currentDraft = state.entryDrafts[targetDate] || null;
+      var otherDraft = getOtherDraft(targetDate);
 
-      if (draft && draft.studyDate === targetDate) {
-        setEntryModalSubject(draft.subject || defaultSubjects[0] || 'Maths');
-        els.entryTopicInput.value = draft.topic || '';
-        els.entryQuestionsInput.value = draft.questions || '';
+      if (currentDraft) {
+        setEntryModalSubject(currentDraft.subject || defaultSubjects[0] || 'Maths');
+        els.entryTopicInput.value = currentDraft.topic || '';
+        els.entryQuestionsInput.value = currentDraft.questions || '';
         els.entryDateInput.value = targetDate;
-        if (els.entryDraftBanner) els.entryDraftBanner.classList.add('hidden');
       } else {
         setEntryModalSubject(defaultSubjects[0] || 'Maths');
         els.entryTopicInput.value = '';
         els.entryQuestionsInput.value = '';
         els.entryDateInput.value = targetDate;
-        if (els.entryDraftBanner && els.entryDraftBannerText) {
-          if (draft) {
-            els.entryDraftBannerText.textContent =
-              'Unsaved draft for ' + DateUtils.formatDisplayDate(draft.studyDate) + '.';
-            els.entryDraftBanner.classList.remove('hidden');
-          } else {
-            els.entryDraftBanner.classList.add('hidden');
-          }
-        }
+      }
+
+      if (otherDraft && els.entryDraftBanner && els.entryDraftBannerText) {
+        state.pendingDraftDate = otherDraft.studyDate;
+        els.entryDraftBannerText.textContent =
+          'Unsaved draft for ' + DateUtils.formatDisplayDate(otherDraft.studyDate) + '.';
+        els.entryDraftBanner.classList.remove('hidden');
+      } else {
+        state.pendingDraftDate = null;
+        if (els.entryDraftBanner) els.entryDraftBanner.classList.add('hidden');
       }
 
       els.entryFormError.classList.add('hidden');
@@ -1127,13 +1142,14 @@
 
       if (els.btnResumeDraft) {
         els.btnResumeDraft.addEventListener('click', function () {
-          if (!state.entryDraft) return;
-          var d = state.entryDraft;
+          var d = state.pendingDraftDate ? state.entryDrafts[state.pendingDraftDate] : null;
+          if (!d) return;
           setEntryModalSubject(d.subject || store.getSubjects()[0] || 'Maths');
           els.entryTopicInput.value = d.topic || '';
           els.entryQuestionsInput.value = d.questions || '';
           els.entryDateInput.value = d.studyDate || state.selectedDate;
           updateEntrySchedulePreview();
+          state.pendingDraftDate = null;
           if (els.entryDraftBanner) els.entryDraftBanner.classList.add('hidden');
           els.entryTopicInput.focus();
         });
@@ -1141,7 +1157,10 @@
 
       if (els.btnDiscardDraft) {
         els.btnDiscardDraft.addEventListener('click', function () {
-          state.entryDraft = null;
+          if (state.pendingDraftDate) {
+            delete state.entryDrafts[state.pendingDraftDate];
+            state.pendingDraftDate = null;
+          }
           if (els.entryDraftBanner) els.entryDraftBanner.classList.add('hidden');
           els.entryTopicInput.focus();
         });
@@ -1185,7 +1204,7 @@
             showToast('Study entry updated');
           } else {
             store.addEntry(payload);
-            state.entryDraft = null;
+            delete state.entryDrafts[payload.studyDate];
             state.selectedDate = payload.studyDate;
             showToast('Study entry saved & 7 revisions scheduled');
           }
@@ -1230,8 +1249,9 @@
               if (nextBtn) {
                 nextBtn.focus();
               } else if (containerEl.id === 'overdue-container') {
-                var firstOverdue = containerEl.querySelector('[data-toggle-rev]');
-                if (firstOverdue) {
+                var sectionVisible = els.overdueSection && !els.overdueSection.classList.contains('hidden');
+                var firstOverdue = sectionVisible ? containerEl.querySelector('[data-toggle-rev]') : null;
+                if (firstOverdue && firstOverdue.offsetParent !== null) {
                   firstOverdue.focus();
                 } else {
                   var fallbackFocus = document.getElementById('btn-add-for-day') || els.btnNextDay;

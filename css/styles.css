@@ -690,7 +690,7 @@ button {
 }
 
 .nav-item.active {
-  color: var(--accent);
+  color: var(--accent-text);
 }
 
 /* Search View */
