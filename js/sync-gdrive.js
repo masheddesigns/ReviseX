@@ -2,7 +2,7 @@
   'use strict';
 
   var AUTH_STORAGE_KEY = 'ssc_gdrive_auth_v1';
-  var TOKEN_SESSION_KEY = 'ssc_gdrive_token_v1';
+  var TOKEN_STORAGE_KEY = 'ssc_gdrive_token_v1';
   var CLIENT_ID_STORAGE_KEY = 'ssc_gdrive_client_id_v1';
   var BACKUP_FILENAME = 'ssc-revision-backup.json';
   var DRIVE_SCOPE = 'https://www.googleapis.com/auth/drive.appdata';
@@ -16,13 +16,14 @@
   function createGDriveSync(store) {
     var accessToken = null;
     var tokenExpiresAt = 0;
+    var silentRefreshAttempted = false;
     try {
-      var sessRaw = global.sessionStorage && global.sessionStorage.getItem(TOKEN_SESSION_KEY);
-      if (sessRaw) {
-        var sessParsed = JSON.parse(sessRaw);
-        if (sessParsed && sessParsed.accessToken && sessParsed.tokenExpiresAt > Date.now() + 60000) {
-          accessToken = sessParsed.accessToken;
-          tokenExpiresAt = sessParsed.tokenExpiresAt;
+      var tokRaw = global.localStorage && global.localStorage.getItem(TOKEN_STORAGE_KEY);
+      if (tokRaw) {
+        var tokParsed = JSON.parse(tokRaw);
+        if (tokParsed && tokParsed.accessToken && tokParsed.tokenExpiresAt > Date.now() + 60000) {
+          accessToken = tokParsed.accessToken;
+          tokenExpiresAt = tokParsed.tokenExpiresAt;
         }
       }
     } catch (e) {}
@@ -163,11 +164,11 @@
 
     function saveSessionToken(tok, expAt) {
       try {
-        if (global.sessionStorage) {
+        if (global.localStorage) {
           if (tok) {
-            global.sessionStorage.setItem(TOKEN_SESSION_KEY, JSON.stringify({ accessToken: tok, tokenExpiresAt: expAt }));
+            global.localStorage.setItem(TOKEN_STORAGE_KEY, JSON.stringify({ accessToken: tok, tokenExpiresAt: expAt }));
           } else {
-            global.sessionStorage.removeItem(TOKEN_SESSION_KEY);
+            global.localStorage.removeItem(TOKEN_STORAGE_KEY);
           }
         }
       } catch (e) {}
@@ -181,15 +182,18 @@
       if (accessToken && Date.now() < tokenExpiresAt - 60000) {
         return Promise.resolve(accessToken);
       }
-      // Never trigger GIS token requests in the background without a user gesture,
-      // which prevents unwanted page redirects/refreshes on app open.
       if (!interactive) {
-        return Promise.reject(makeAuthError('Google session expired — click Reconnect to sync.'));
+        if (!authState.connected || !authState.email || silentRefreshAttempted) {
+          return Promise.reject(makeAuthError('Google session expired — click Reconnect to sync.'));
+        }
+        silentRefreshAttempted = true;
+      } else {
+        silentRefreshAttempted = false;
       }
 
       return waitForGIS(6000).then(function () {
         return new Promise(function (resolve, reject) {
-          tokenClient = global.google.accounts.oauth2.initTokenClient({
+          var initOpts = {
             client_id: clientId,
             scope: DRIVE_SCOPE,
             ux_mode: 'popup',
@@ -212,17 +216,26 @@
               accessToken = resp.access_token;
               var expiresIn = parseInt(resp.expires_in, 10) || 3600;
               tokenExpiresAt = Date.now() + expiresIn * 1000;
+              silentRefreshAttempted = false;
               saveSessionToken(accessToken, tokenExpiresAt);
               resolve(accessToken);
             },
             error_callback: function (err) {
               reject(makeAuthError((err && err.message) || 'Google sign-in popup was closed or blocked.'));
             }
-          });
+          };
+          if (authState.email) {
+            initOpts.hint = authState.email;
+          }
+          tokenClient = global.google.accounts.oauth2.initTokenClient(initOpts);
 
-          tokenClient.requestAccessToken({
-            prompt: authState.connected ? '' : 'select_account'
-          });
+          var reqOpts = {
+            prompt: interactive ? (authState.connected ? '' : 'select_account') : 'none'
+          };
+          if (authState.email) {
+            reqOpts.hint = authState.email;
+          }
+          tokenClient.requestAccessToken(reqOpts);
         });
       });
     }
