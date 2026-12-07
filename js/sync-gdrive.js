@@ -2,6 +2,7 @@
   'use strict';
 
   var AUTH_STORAGE_KEY = 'ssc_gdrive_auth_v1';
+  var TOKEN_SESSION_KEY = 'ssc_gdrive_token_v1';
   var CLIENT_ID_STORAGE_KEY = 'ssc_gdrive_client_id_v1';
   var BACKUP_FILENAME = 'ssc-revision-backup.json';
   var DRIVE_SCOPE = 'https://www.googleapis.com/auth/drive.appdata';
@@ -9,11 +10,22 @@
   var DEBOUNCE_PUSH_MS = 8000;
   var VISIBILITY_MIN_GAP_MS = 60 * 1000;
 
+  // Centralized Google OAuth Web Client ID for all users
   var DEFAULT_CLIENT_ID = '';
 
   function createGDriveSync(store) {
     var accessToken = null;
     var tokenExpiresAt = 0;
+    try {
+      var sessRaw = global.sessionStorage && global.sessionStorage.getItem(TOKEN_SESSION_KEY);
+      if (sessRaw) {
+        var sessParsed = JSON.parse(sessRaw);
+        if (sessParsed && sessParsed.accessToken && sessParsed.tokenExpiresAt > Date.now() + 60000) {
+          accessToken = sessParsed.accessToken;
+          tokenExpiresAt = sessParsed.tokenExpiresAt;
+        }
+      }
+    } catch (e) {}
     var tokenClient = null;
     var isSyncing = false;
     var syncTimerId = null;
@@ -149,6 +161,18 @@
       return err;
     }
 
+    function saveSessionToken(tok, expAt) {
+      try {
+        if (global.sessionStorage) {
+          if (tok) {
+            global.sessionStorage.setItem(TOKEN_SESSION_KEY, JSON.stringify({ accessToken: tok, tokenExpiresAt: expAt }));
+          } else {
+            global.sessionStorage.removeItem(TOKEN_SESSION_KEY);
+          }
+        }
+      } catch (e) {}
+    }
+
     function requestAccessToken(interactive) {
       var clientId = getClientId();
       if (!clientId) {
@@ -157,12 +181,18 @@
       if (accessToken && Date.now() < tokenExpiresAt - 60000) {
         return Promise.resolve(accessToken);
       }
+      // Never trigger GIS token requests in the background without a user gesture,
+      // which prevents unwanted page redirects/refreshes on app open.
+      if (!interactive) {
+        return Promise.reject(makeAuthError('Google session expired — click Reconnect to sync.'));
+      }
 
       return waitForGIS(6000).then(function () {
         return new Promise(function (resolve, reject) {
           tokenClient = global.google.accounts.oauth2.initTokenClient({
             client_id: clientId,
             scope: DRIVE_SCOPE,
+            ux_mode: 'popup',
             callback: function (resp) {
               if (!resp || resp.error) {
                 var code = resp && resp.error ? String(resp.error) : '';
@@ -182,6 +212,7 @@
               accessToken = resp.access_token;
               var expiresIn = parseInt(resp.expires_in, 10) || 3600;
               tokenExpiresAt = Date.now() + expiresIn * 1000;
+              saveSessionToken(accessToken, tokenExpiresAt);
               resolve(accessToken);
             },
             error_callback: function (err) {
@@ -190,7 +221,7 @@
           });
 
           tokenClient.requestAccessToken({
-            prompt: interactive ? (authState.connected ? '' : 'select_account') : 'none'
+            prompt: authState.connected ? '' : 'select_account'
           });
         });
       });
@@ -436,6 +467,7 @@
       }
       accessToken = null;
       tokenExpiresAt = 0;
+      saveSessionToken(null, 0);
       authState = { connected: false, email: '', fileId: null };
       saveAuthState();
       setStatus('disconnected', 'Not connected');

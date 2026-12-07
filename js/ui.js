@@ -958,6 +958,10 @@
       if (els.inputGDriveClientId && document.activeElement !== els.inputGDriveClientId) {
         els.inputGDriveClientId.value = st.clientId || '';
       }
+      var configDetails = document.getElementById('gdrive-client-config');
+      if (configDetails && !st.hasClientId) {
+        configDetails.open = true;
+      }
 
       var badgeMap = {
         synced: { text: 'Synced', cls: 'sync-status-synced' },

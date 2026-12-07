@@ -251,8 +251,8 @@
               <div class="gdrive-status-meta" id="gdrive-status-meta">Connect your Google account to enable cloud backup.</div>
             </div>
 
-            <div class="gdrive-client-config" id="gdrive-client-config">
-              <label class="field-label" for="input-gdrive-client-id">Google OAuth Client ID</label>
+            <details class="gdrive-client-config" id="gdrive-client-config">
+              <summary class="field-label gdrive-advanced-summary">Custom OAuth Client ID (Optional)</summary>
               <div class="gdrive-client-row">
                 <input
                   type="text"
@@ -263,7 +263,7 @@
                 />
                 <button type="button" class="btn btn-secondary btn-sm" id="btn-save-gdrive-client-id">Save</button>
               </div>
-            </div>
+            </details>
 
             <div class="backup-actions">
               <button type="button" class="btn btn-primary" id="btn-gdrive-connect">Connect Google Drive</button>
