@@ -1858,3 +1858,48 @@ button {
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
+
+/* Variable Intervals & Multiple Reminder Times */
+.interval-remove-btn {
+  background: transparent;
+  border: none;
+  color: var(--text-muted);
+  cursor: pointer;
+  font-size: 1.1rem;
+  line-height: 1;
+  min-width: 32px;
+  min-height: 32px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 6px;
+  flex-shrink: 0;
+}
+
+.interval-remove-btn:hover {
+  color: var(--red);
+  background: var(--red-soft);
+}
+
+.reminder-times-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.reminder-time-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 4px 6px;
+}
+
+.reminder-time-item .input-control {
+  border: none;
+  background: transparent;
+  padding: 2px 4px;
+  width: auto;
+}

@@ -11,6 +11,46 @@
   var DEFAULT_SUBJECTS = ['Maths', 'Reasoning', 'English', 'GK'];
   var SUBJECTS = DEFAULT_SUBJECTS.slice();
 
+  // 36 distinct high-contrast dark-theme colors (indices 0-3 match default subjects)
+  var SUBJECT_COLOR_PALETTE = [
+    { text: '#93c5fd', bg: 'rgba(59, 130, 246, 0.20)' },   // 0: Sky Blue (Maths)
+    { text: '#fcd34d', bg: 'rgba(245, 158, 11, 0.20)' },   // 1: Amber (Reasoning)
+    { text: '#6ee7b7', bg: 'rgba(16, 185, 129, 0.20)' },   // 2: Emerald (English)
+    { text: '#e9d5ff', bg: 'rgba(168, 85, 247, 0.22)' },   // 3: Violet (GK)
+    { text: '#fda4af', bg: 'rgba(244, 63, 94, 0.20)' },    // 4: Rose
+    { text: '#67e8f9', bg: 'rgba(6, 182, 212, 0.20)' },    // 5: Cyan
+    { text: '#fdba74', bg: 'rgba(249, 115, 22, 0.20)' },   // 6: Orange
+    { text: '#bef264', bg: 'rgba(132, 204, 22, 0.20)' },   // 7: Lime
+    { text: '#f9a8d4', bg: 'rgba(236, 72, 153, 0.20)' },   // 8: Pink
+    { text: '#a5b4fc', bg: 'rgba(99, 102, 241, 0.22)' },   // 9: Indigo
+    { text: '#5eead4', bg: 'rgba(20, 184, 166, 0.20)' },   // 10: Teal
+    { text: '#fca5a5', bg: 'rgba(239, 68, 68, 0.20)' },    // 11: Coral Red
+    { text: '#fde047', bg: 'rgba(234, 179, 8, 0.20)' },    // 12: Yellow
+    { text: '#d8b4fe', bg: 'rgba(147, 51, 234, 0.22)' },   // 13: Purple
+    { text: '#86efac', bg: 'rgba(34, 197, 94, 0.20)' },    // 14: Green
+    { text: '#7dd3fc', bg: 'rgba(14, 165, 233, 0.20)' },   // 15: Light Sky
+    { text: '#f0abfc', bg: 'rgba(217, 70, 239, 0.20)' },   // 16: Fuchsia
+    { text: '#fed7aa', bg: 'rgba(251, 146, 60, 0.20)' },   // 17: Peach
+    { text: '#a7f3d0', bg: 'rgba(52, 211, 153, 0.20)' },   // 18: Mint
+    { text: '#c4b5fd', bg: 'rgba(139, 92, 246, 0.22)' },   // 19: Lavender
+    { text: '#bae6fd', bg: 'rgba(56, 189, 248, 0.20)' },   // 20: Ice Blue
+    { text: '#fecdd3', bg: 'rgba(251, 113, 133, 0.20)' },  // 21: Blush
+    { text: '#d9f99d', bg: 'rgba(163, 230, 53, 0.20)' },   // 22: Chartreuse
+    { text: '#99f6e4', bg: 'rgba(45, 212, 191, 0.20)' },   // 23: Aqua
+    { text: '#fbcfe8', bg: 'rgba(244, 114, 182, 0.20)' },  // 24: Blossom
+    { text: '#c7d2fe', bg: 'rgba(129, 140, 248, 0.22)' },  // 25: Periwinkle
+    { text: '#fef08a', bg: 'rgba(250, 204, 21, 0.20)' },   // 26: Lemon
+    { text: '#fecaca', bg: 'rgba(248, 113, 113, 0.20)' },  // 27: Salmon
+    { text: '#a5f3fc', bg: 'rgba(34, 211, 238, 0.20)' },   // 28: Electric Cyan
+    { text: '#bbf7d0', bg: 'rgba(74, 222, 128, 0.20)' },   // 29: Spring Green
+    { text: '#e0e7ff', bg: 'rgba(99, 102, 241, 0.24)' },   // 30: Soft Indigo
+    { text: '#fde68a', bg: 'rgba(245, 158, 11, 0.22)' },   // 31: Gold
+    { text: '#f5d0fe', bg: 'rgba(192, 132, 252, 0.22)' },  // 32: Orchid
+    { text: '#93c5fd', bg: 'rgba(37, 99, 235, 0.24)' },    // 33: Royal Blue
+    { text: '#6ee7b7', bg: 'rgba(5, 150, 105, 0.24)' },    // 34: Deep Mint
+    { text: '#fda4af', bg: 'rgba(225, 29, 72, 0.22)' }     // 35: Crimson Rose
+  ];
+
   var DEFAULT_INTERVALS = [
     { label: 'R1', days: 1 },
     { label: 'R2', days: 3 },
@@ -70,16 +110,70 @@
     });
   }
 
+  function createDefaultSubjectColors() {
+    var map = Object.create(null);
+    DEFAULT_SUBJECTS.forEach(function (subj, idx) {
+      map[subj] = idx;
+    });
+    return map;
+  }
+
+  function sanitizeSubjectColors(rawColors) {
+    var map = createDefaultSubjectColors();
+    if (!rawColors || typeof rawColors !== 'object') return map;
+    Object.keys(rawColors).forEach(function (key) {
+      if (key === '__proto__' || key === 'constructor' || key === 'prototype') return;
+      var val = parseInt(rawColors[key], 10);
+      if (!isNaN(val) && val >= 0 && val < SUBJECT_COLOR_PALETTE.length) {
+        map[key] = val;
+      }
+    });
+    return map;
+  }
+
+  function sanitizeNotificationSettings(rawNotif) {
+    var n = rawNotif && typeof rawNotif === 'object' ? rawNotif : {};
+    var rawTimes = Array.isArray(n.times)
+      ? n.times
+      : (typeof n.time === 'string' ? [n.time] : ['09:00']);
+    var seen = Object.create(null);
+    var times = [];
+    rawTimes.forEach(function (t) {
+      if (typeof t === 'string' && /^\d{2}:\d{2}$/.test(t) && !seen[t]) {
+        seen[t] = true;
+        times.push(t);
+      }
+    });
+    if (times.length === 0) times = ['09:00'];
+    times.sort();
+    times = times.slice(0, 10);
+
+    var slots = Array.isArray(n.lastNotifiedSlots)
+      ? n.lastNotifiedSlots.filter(function (s) { return typeof s === 'string' && /^\d{2}:\d{2}$/.test(s); })
+      : [];
+
+    return {
+      enabled: Boolean(n.enabled),
+      times: times,
+      time: times[0],
+      lastNotifiedDate: typeof n.lastNotifiedDate === 'string' ? n.lastNotifiedDate : null,
+      lastNotifiedSlots: slots
+    };
+  }
+
   function createDefaultState(deviceId) {
     return {
       version: SCHEMA_VERSION,
       settings: {
         intervals: cloneIntervals(DEFAULT_INTERVALS),
         subjects: DEFAULT_SUBJECTS.slice(),
+        subjectColors: createDefaultSubjectColors(),
         notifications: {
           enabled: false,
+          times: ['09:00'],
           time: '09:00',
-          lastNotifiedDate: null
+          lastNotifiedDate: null,
+          lastNotifiedSlots: []
         },
         updatedAt: null
       },
@@ -214,7 +308,8 @@
     if (
       raw.settings &&
       Array.isArray(raw.settings.intervals) &&
-      raw.settings.intervals.length === DEFAULT_INTERVALS.length
+      raw.settings.intervals.length >= 1 &&
+      raw.settings.intervals.length <= 20
     ) {
       var validIntervals = raw.settings.intervals.every(function (it, idx, arr) {
         if (!it || !Number.isInteger(Number(it.days)) || Number(it.days) < 1) return false;
@@ -233,16 +328,11 @@
     if (raw.settings && Array.isArray(raw.settings.subjects)) {
       base.settings.subjects = sanitizeSubjectsList(raw.settings.subjects);
     }
+    if (raw.settings && raw.settings.subjectColors) {
+      base.settings.subjectColors = sanitizeSubjectColors(raw.settings.subjectColors);
+    }
     if (raw.settings && raw.settings.notifications && typeof raw.settings.notifications === 'object') {
-      base.settings.notifications = {
-        enabled: Boolean(raw.settings.notifications.enabled),
-        time: typeof raw.settings.notifications.time === 'string' && /^\d{2}:\d{2}$/.test(raw.settings.notifications.time)
-          ? raw.settings.notifications.time
-          : '09:00',
-        lastNotifiedDate: typeof raw.settings.notifications.lastNotifiedDate === 'string'
-          ? raw.settings.notifications.lastNotifiedDate
-          : null
-      };
+      base.settings.notifications = sanitizeNotificationSettings(raw.settings.notifications);
     }
     if (raw.settings && typeof raw.settings.updatedAt === 'string' && raw.settings.updatedAt) {
       base.settings.updatedAt = raw.settings.updatedAt;
@@ -677,11 +767,52 @@
         : DEFAULT_SUBJECTS.slice();
     }
 
+    function pickUnusedSubjectColorIndex(colorMap) {
+      var used = Object.create(null);
+      Object.keys(colorMap).forEach(function (k) {
+        used[colorMap[k]] = true;
+      });
+      var available = [];
+      for (var i = 0; i < SUBJECT_COLOR_PALETTE.length; i++) {
+        if (!used[i]) available.push(i);
+      }
+      if (available.length > 0) {
+        return available[Math.floor(Math.random() * available.length)];
+      }
+      return Math.floor(Math.random() * SUBJECT_COLOR_PALETTE.length);
+    }
+
+    function getSubjectColor(subject) {
+      if (!state.settings.subjectColors) {
+        state.settings.subjectColors = createDefaultSubjectColors();
+      }
+      var idx = state.settings.subjectColors[subject];
+      if (typeof idx === 'number' && idx >= 0 && idx < SUBJECT_COLOR_PALETTE.length) {
+        return SUBJECT_COLOR_PALETTE[idx];
+      }
+      // Deterministic fallback for legacy custom subjects not yet in map
+      var hash = 0;
+      var s = String(subject || '');
+      for (var i = 0; i < s.length; i++) {
+        hash = ((hash << 5) - hash) + s.charCodeAt(i);
+        hash |= 0;
+      }
+      return SUBJECT_COLOR_PALETTE[Math.abs(hash) % SUBJECT_COLOR_PALETTE.length];
+    }
+
     function updateSubjects(list) {
       var clean = sanitizeSubjectsList(list);
       if (!Array.isArray(list) || list.length === 0) {
         throw new Error('At least one subject is required.');
       }
+      if (!state.settings.subjectColors) {
+        state.settings.subjectColors = createDefaultSubjectColors();
+      }
+      clean.forEach(function (subj) {
+        if (state.settings.subjectColors[subj] === undefined) {
+          state.settings.subjectColors[subj] = pickUnusedSubjectColorIndex(state.settings.subjectColors);
+        }
+      });
       state.settings.subjects = clean;
       state.settings.updatedAt = new Date().toISOString();
       persist();
@@ -690,27 +821,29 @@
 
     function resetSubjectsToDefault() {
       state.settings.subjects = DEFAULT_SUBJECTS.slice();
+      if (!state.settings.subjectColors) {
+        state.settings.subjectColors = createDefaultSubjectColors();
+      }
       state.settings.updatedAt = new Date().toISOString();
       persist();
       return getSubjects();
     }
 
     function getNotificationSettings() {
-      var n = (state.settings && state.settings.notifications) || {};
-      return {
-        enabled: Boolean(n.enabled),
-        time: typeof n.time === 'string' && /^\d{2}:\d{2}$/.test(n.time) ? n.time : '09:00',
-        lastNotifiedDate: n.lastNotifiedDate || null
-      };
+      return sanitizeNotificationSettings(state.settings && state.settings.notifications);
     }
 
     function updateNotificationSettings(updates, skipMarkDirty) {
       var current = getNotificationSettings();
-      state.settings.notifications = {
+      var nextRaw = {
         enabled: updates.enabled !== undefined ? Boolean(updates.enabled) : current.enabled,
-        time: typeof updates.time === 'string' && /^\d{2}:\d{2}$/.test(updates.time) ? updates.time : current.time,
-        lastNotifiedDate: updates.lastNotifiedDate !== undefined ? updates.lastNotifiedDate : current.lastNotifiedDate
+        times: Array.isArray(updates.times)
+          ? updates.times
+          : (typeof updates.time === 'string' ? [updates.time] : current.times),
+        lastNotifiedDate: updates.lastNotifiedDate !== undefined ? updates.lastNotifiedDate : current.lastNotifiedDate,
+        lastNotifiedSlots: Array.isArray(updates.lastNotifiedSlots) ? updates.lastNotifiedSlots : current.lastNotifiedSlots
       };
+      state.settings.notifications = sanitizeNotificationSettings(nextRaw);
       if (!skipMarkDirty) {
         state.settings.updatedAt = new Date().toISOString();
       }
@@ -865,8 +998,8 @@
     }
 
     function updateIntervals(dayValues, applyToExistingPending) {
-      if (!Array.isArray(dayValues) || dayValues.length !== DEFAULT_INTERVALS.length) {
-        throw new Error('Exactly 7 revision intervals (R1–R7) are required.');
+      if (!Array.isArray(dayValues) || dayValues.length < 1 || dayValues.length > 20) {
+        throw new Error('Between 1 and 20 revision intervals are required.');
       }
       var newIntervals = dayValues.map(function (val, idx) {
         var num = parseInt(val, 10);
@@ -896,22 +1029,32 @@
       if (applyToExistingPending) {
         state.entries.forEach(function (entry) {
           if (!isActiveEntry(entry)) return;
-          entry.revisions = entry.revisions.map(function (rev, idx) {
-            var targetInterval = newIntervals[idx];
-            if (!targetInterval) return rev;
-            if (rev.completed) return rev;
-            return {
-              label: targetInterval.label,
-              intervalDays: targetInterval.days,
-              dueDate: DateUtils.addDaysISO(entry.studyDate, targetInterval.days),
-              completed: false,
-              completedAt: null,
-              completedDate: null,
-              updatedAt: now,
-              scheduleUpdatedAt: now,
-              completedUpdatedAt: rev.completedUpdatedAt || null
-            };
+          var nextRevs = [];
+          newIntervals.forEach(function (targetInterval, idx) {
+            var existingRev = entry.revisions[idx];
+            if (existingRev && existingRev.completed) {
+              nextRevs.push(existingRev);
+            } else {
+              nextRevs.push({
+                label: targetInterval.label,
+                intervalDays: targetInterval.days,
+                dueDate: DateUtils.addDaysISO(entry.studyDate, targetInterval.days),
+                completed: false,
+                completedAt: null,
+                completedDate: null,
+                updatedAt: now,
+                scheduleUpdatedAt: now,
+                completedUpdatedAt: (existingRev && existingRev.completedUpdatedAt) || null
+              });
+            }
           });
+          // Preserve any already-completed revisions beyond the new length
+          for (var j = newIntervals.length; j < entry.revisions.length; j++) {
+            if (entry.revisions[j] && entry.revisions[j].completed) {
+              nextRevs.push(entry.revisions[j]);
+            }
+          }
+          entry.revisions = nextRevs;
           entry.updatedAt = now;
         });
       }
@@ -1556,7 +1699,8 @@
         state.settings = {
           intervals: cloneIntervals(remote.settings.intervals),
           subjects: sanitizeSubjectsList(remote.settings.subjects),
-          notifications: state.settings.notifications || { enabled: false, time: '09:00', lastNotifiedDate: null },
+          subjectColors: sanitizeSubjectColors(remote.settings.subjectColors),
+          notifications: state.settings.notifications || sanitizeNotificationSettings(null),
           updatedAt: remote.settings.updatedAt
         };
         changedLocal = true;
@@ -1615,11 +1759,13 @@
     return {
       SUBJECTS: SUBJECTS,
       DEFAULT_INTERVALS: DEFAULT_INTERVALS,
+      SUBJECT_COLOR_PALETTE: SUBJECT_COLOR_PALETTE,
       subscribe: subscribe,
       hydrateFromIDB: hydrateFromIDB,
       getState: getState,
       getIntervals: getIntervals,
       getSubjects: getSubjects,
+      getSubjectColor: getSubjectColor,
       updateSubjects: updateSubjects,
       resetSubjectsToDefault: resetSubjectsToDefault,
       getNotificationSettings: getNotificationSettings,

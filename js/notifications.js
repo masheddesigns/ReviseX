@@ -83,12 +83,24 @@
       if (!cfg.enabled) return;
 
       var today = dateUtils.getTodayISO();
-      if (cfg.lastNotifiedDate === today) return;
-      if (getCurrentHHMM() < cfg.time) return;
+      var nowHHMM = getCurrentHHMM();
+      var times = Array.isArray(cfg.times) && cfg.times.length > 0 ? cfg.times : [cfg.time || '09:00'];
+      var sentSlots = cfg.lastNotifiedDate === today && Array.isArray(cfg.lastNotifiedSlots)
+        ? cfg.lastNotifiedSlots.slice()
+        : [];
+
+      var dueSlots = times.filter(function (slot) {
+        return slot <= nowHHMM && sentSlots.indexOf(slot) === -1;
+      });
+      if (dueSlots.length === 0) return;
 
       sendDueReminder(false).then(function (sent) {
         if (sent) {
-          store.updateNotificationSettings({ lastNotifiedDate: today }, true);
+          var updatedSlots = sentSlots.concat(dueSlots);
+          store.updateNotificationSettings(
+            { lastNotifiedDate: today, lastNotifiedSlots: updatedSlots },
+            true
+          );
         }
       });
     }

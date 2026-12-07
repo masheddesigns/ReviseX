@@ -184,10 +184,13 @@
           <div class="panel-card">
             <h2 class="panel-title">Revision Intervals</h2>
             <p class="panel-desc">
-              Configure how many days after the Original Study Date each revision (R1–R7) is scheduled.
+              Configure how many days after the Original Study Date each revision stage is scheduled. Add or remove stages as needed.
             </p>
             <form id="intervals-form" class="intervals-form">
               <div class="intervals-grid" id="intervals-inputs-grid"></div>
+              <div class="form-actions-row">
+                <button type="button" class="btn btn-secondary btn-sm" id="btn-add-interval">+ Add Interval</button>
+              </div>
               <label class="checkbox-row">
                 <input type="checkbox" id="chk-apply-existing-pending" checked />
                 <span>Recalculate pending revisions for existing topics</span>
@@ -222,16 +225,16 @@
           <div class="panel-card">
             <h2 class="panel-title">Daily Reminders</h2>
             <p class="panel-desc">
-              Fires a notification while the app or browser tab is open when revisions are due today. Closed-app delivery requires native platform scheduling.
+              Fires a notification while the app or browser tab is open when revisions are due today. Add multiple reminder times if needed.
             </p>
             <form id="notifications-form" class="intervals-form">
               <label class="checkbox-row">
                 <input type="checkbox" id="chk-notif-enabled" />
-                <span>Enable daily revision reminder</span>
+                <span>Enable daily revision reminders</span>
               </label>
+              <div class="reminder-times-list" id="notif-times-list"></div>
               <div class="reminder-row">
-                <label for="input-notif-time" class="search-date-label">Reminder time:</label>
-                <input type="time" id="input-notif-time" class="input-control input-compact" value="09:00" />
+                <button type="button" class="btn btn-secondary btn-sm" id="btn-add-notif-time">+ Add Time</button>
                 <button type="submit" class="btn btn-primary btn-sm">Save</button>
                 <button type="button" class="btn btn-secondary btn-sm" id="btn-test-notif">Test</button>
               </div>

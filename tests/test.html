@@ -394,6 +394,33 @@
       dblReset.mergeWithRemote(backupRestored);
       assertEqual(dblReset.getEntries().length, 0, 'Second Clear All supersedes restored entry epoch');
 
+      // 26. Variable revision intervals (extend to 9 stages and shrink to 3 stages)
+      var varIntStore = StoreFactory.createStore(createMemoryStorage());
+      var vEntry = varIntStore.addEntry({ subject: 'Maths', topic: 'Trigonometry', questions: 25, studyDate: '2026-12-01' });
+      varIntStore.toggleRevision(vEntry.id, 0, true); // Complete R1
+      varIntStore.updateIntervals([1, 3, 7, 15, 30, 60, 120, 180, 365], true);
+      assertEqual(varIntStore.getIntervals().length, 9, 'Supports adding extra revision intervals (9 stages)');
+      assertEqual(varIntStore.getEntryById(vEntry.id).revisions.length, 9, 'Existing entry gains R8 and R9');
+      assertEqual(varIntStore.getEntryById(vEntry.id).revisions[0].completed, true, 'Completed R1 preserved when extending intervals');
+      varIntStore.updateIntervals([1, 5, 10], true);
+      assertEqual(varIntStore.getEntryById(vEntry.id).revisions.length, 3, 'Existing entry trims trailing pending revisions when shrunk');
+
+      // 27. 36+ subject color palette assigns unique unused colors to new subjects
+      assert(StoreFactory.createStore(createMemoryStorage()).SUBJECT_COLOR_PALETTE.length >= 34, 'Palette has 34+ colors');
+      var colorStore = StoreFactory.createStore(createMemoryStorage());
+      colorStore.updateSubjects(['Maths', 'Reasoning', 'English', 'GK', 'Physics', 'Chemistry', 'Biology', 'History']);
+      var assigned = ['Maths', 'Reasoning', 'English', 'GK', 'Physics', 'Chemistry', 'Biology', 'History'].map(function (s) {
+        return colorStore.getState().settings.subjectColors[s];
+      });
+      var uniqueAssigned = assigned.filter(function (v, i, a) { return a.indexOf(v) === i; });
+      assertEqual(uniqueAssigned.length, 8, 'Every newly added subject gets a distinct unused color');
+
+      // 28. Multiple daily reminder times
+      colorStore.updateNotificationSettings({ enabled: true, times: ['20:00', '08:30', '14:00', '08:30'] });
+      var multiNotif = colorStore.getNotificationSettings();
+      assertEqual(multiNotif.times.length, 3, 'Deduplicates and stores multiple reminder times');
+      assertEqual(multiNotif.times[0], '08:30', 'Reminder times sorted chronologically');
+
       var summary = 'TOTAL: ' + (passed + failed) + ' | PASSED: ' + passed + ' | FAILED: ' + failed;
       document.getElementById('test-output').textContent = summary + '\n\n' + logs.join('\n');
       document.title = (failed === 0 ? 'ALL_TESTS_PASSED' : 'TESTS_FAILED') + ' (' + passed + '/' + (passed + failed) + ')';

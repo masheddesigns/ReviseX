@@ -13,6 +13,14 @@
   }
 
   function createUI(store, gdriveSync, notifier) {
+    function renderSubjectBadge(subj) {
+      var c = typeof store.getSubjectColor === 'function' ? store.getSubjectColor(subj) : null;
+      var styleAttr = c
+        ? ' style="color:' + escapeHtml(c.text) + ';background:' + escapeHtml(c.bg) + ';"'
+        : '';
+      return '<span class="subject-badge subject-' + escapeHtml(subj) + '"' + styleAttr + '>' +
+        escapeHtml(subj) + '</span>';
+    }
     var state = {
       activeView: 'timeline',
       selectedDate: DateUtils.getTodayISO(),
@@ -96,6 +104,7 @@
       // Settings
       intervalsForm: document.getElementById('intervals-form'),
       intervalsInputsGrid: document.getElementById('intervals-inputs-grid'),
+      btnAddInterval: document.getElementById('btn-add-interval'),
       chkApplyExistingPending: document.getElementById('chk-apply-existing-pending'),
       btnResetIntervals: document.getElementById('btn-reset-intervals'),
       settingsSubjectsList: document.getElementById('settings-subjects-list'),
@@ -104,7 +113,8 @@
       btnResetSubjects: document.getElementById('btn-reset-subjects'),
       notificationsForm: document.getElementById('notifications-form'),
       chkNotifEnabled: document.getElementById('chk-notif-enabled'),
-      inputNotifTime: document.getElementById('input-notif-time'),
+      notifTimesList: document.getElementById('notif-times-list'),
+      btnAddNotifTime: document.getElementById('btn-add-notif-time'),
       btnTestNotif: document.getElementById('btn-test-notif'),
       notifPermissionStatus: document.getElementById('notif-permission-status'),
       gdriveStatusBadge: document.getElementById('gdrive-status-badge'),
@@ -383,7 +393,7 @@
         html += '<div class="revision-card-info">';
         html += '<div class="revision-badges">';
         html += '<span class="rev-stage-badge">' + escapeHtml(rev.label) + '</span>';
-        html += '<span class="subject-badge subject-' + escapeHtml(entry.subject) + '">' + escapeHtml(entry.subject) + '</span>';
+        html += renderSubjectBadge(entry.subject);
         html += '</div>';
         html += '<button type="button" class="revision-title-btn" data-open-detail="' + escapeHtml(entry.id) + '">' +
           escapeHtml(rev.label + ' - ' + entry.topic) + '</button>';
@@ -435,7 +445,7 @@
       log.groups.forEach(function (group) {
         html += '<div class="study-group-card">';
         html += '<div class="study-group-header">';
-        html += '<span class="subject-badge subject-' + escapeHtml(group.subject) + '">' + escapeHtml(group.subject) + '</span>';
+        html += renderSubjectBadge(group.subject);
         html += '<span class="section-meta">' + group.entries.length + (group.entries.length === 1 ? ' topic' : ' topics') + '</span>';
         html += '</div>';
         html += '<div class="study-group-list">';
@@ -485,7 +495,7 @@
         html += '<div class="revision-card-info" data-open-detail="' + escapeHtml(entry.id) + '">';
         html += '<div class="revision-badges">';
         html += '<span class="rev-stage-badge">' + escapeHtml(rev.label) + '</span>';
-        html += '<span class="subject-badge subject-' + escapeHtml(entry.subject) + '">' + escapeHtml(entry.subject) + '</span>';
+        html += renderSubjectBadge(entry.subject);
         html += '</div>';
         html += '<button type="button" class="revision-title-btn" data-open-detail="' + escapeHtml(entry.id) + '">' +
           escapeHtml(rev.label + ' - ' + entry.topic) + '</button>';
@@ -672,6 +682,11 @@
       }
 
       els.detailSubjectBadge.className = 'subject-badge subject-' + entry.subject;
+      if (typeof store.getSubjectColor === 'function') {
+        var c = store.getSubjectColor(entry.subject);
+        els.detailSubjectBadge.style.color = c.text;
+        els.detailSubjectBadge.style.background = c.bg;
+      }
       els.detailSubjectBadge.textContent = entry.subject;
       els.detailTopicTitle.textContent = entry.topic;
 
@@ -865,7 +880,7 @@
         html += '<article class="entry-card">';
         html += '<div class="entry-card-top">';
         html += '<div>';
-        html += '<span class="subject-badge subject-' + escapeHtml(entry.subject) + '">' + escapeHtml(entry.subject) + '</span>';
+        html += renderSubjectBadge(entry.subject);
         html += '<button type="button" class="entry-card-title-btn" data-open-detail="' + escapeHtml(entry.id) + '">' +
           escapeHtml(entry.topic) + '</button>';
         html += '<div class="entry-card-sub">' + entry.questions + ' Questions &middot; Studied: ' +
@@ -1027,7 +1042,7 @@
             : '';
           return (
             '<span class="subject-tag-pill">' +
-            '<span class="subject-badge subject-' + escapeHtml(subj) + '">' + escapeHtml(subj) + '</span>' +
+            renderSubjectBadge(subj) +
             removeBtn +
             '</span>'
           );
@@ -1035,11 +1050,33 @@
         .join('');
     }
 
+    function renderNotifTimesInputs(times) {
+      if (!els.notifTimesList) return;
+      var list = Array.isArray(times) && times.length > 0 ? times : ['09:00'];
+      els.notifTimesList.innerHTML = list
+        .map(function (t, idx) {
+          var removeBtn = list.length > 1
+            ? '<button type="button" class="subject-tag-remove reminder-time-remove" data-remove-notif-time="' +
+              idx + '" aria-label="Remove reminder time ' + escapeHtml(t) + '">&times;</button>'
+            : '';
+          return (
+            '<div class="reminder-time-item">' +
+            '<input type="time" class="input-control input-compact" data-notif-time-index="' + idx + '" value="' + escapeHtml(t) + '" required />' +
+            removeBtn +
+            '</div>'
+          );
+        })
+        .join('');
+      if (els.btnAddNotifTime) {
+        els.btnAddNotifTime.disabled = list.length >= 10;
+      }
+    }
+
     function renderNotificationSettings() {
-      if (!els.chkNotifEnabled || !els.inputNotifTime) return;
+      if (!els.chkNotifEnabled || !els.notifTimesList) return;
       var cfg = store.getNotificationSettings();
       els.chkNotifEnabled.checked = cfg.enabled;
-      els.inputNotifTime.value = cfg.time;
+      renderNotifTimesInputs(cfg.times);
       if (els.notifPermissionStatus) {
         var perm = notifier ? notifier.getPermission() : 'unsupported';
         var msgMap = {
@@ -1052,20 +1089,33 @@
       }
     }
 
-    function renderSettings() {
-      var intervals = store.getIntervals();
-      els.intervalsInputsGrid.innerHTML = intervals
+    function renderIntervalsInputs(intervals) {
+      if (!els.intervalsInputsGrid) return;
+      var list = Array.isArray(intervals) && intervals.length > 0 ? intervals : store.getIntervals();
+      els.intervalsInputsGrid.innerHTML = list
         .map(function (iv, idx) {
+          var removeBtn = list.length > 1
+            ? '<button type="button" class="interval-remove-btn" data-remove-interval="' + idx +
+              '" aria-label="Remove ' + escapeHtml(iv.label || ('R' + (idx + 1))) + '">&times;</button>'
+            : '';
           return (
             '<div class="interval-field">' +
-            '<label for="interval-input-' + idx + '">' + escapeHtml(iv.label) + '</label>' +
+            '<label for="interval-input-' + idx + '">' + escapeHtml(iv.label || ('R' + (idx + 1))) + '</label>' +
             '<input type="number" min="1" max="3650" inputmode="numeric" id="interval-input-' + idx +
             '" data-interval-index="' + idx + '" value="' + iv.days + '" required />' +
-            '<span class="interval-unit">days</span>' +
+            '<span class="interval-unit">d</span>' +
+            removeBtn +
             '</div>'
           );
         })
         .join('');
+      if (els.btnAddInterval) {
+        els.btnAddInterval.disabled = list.length >= 20;
+      }
+    }
+
+    function renderSettings() {
+      renderIntervalsInputs(store.getIntervals());
       renderSettingsSubjects();
       renderNotificationSettings();
       renderGDriveStatus();
@@ -1443,6 +1493,43 @@
       });
 
       // Settings Controls
+      function readDraftIntervals() {
+        var inputs = els.intervalsInputsGrid.querySelectorAll('input[data-interval-index]');
+        return Array.prototype.map.call(inputs, function (inp, idx) {
+          var v = parseInt(inp.value, 10);
+          return { label: 'R' + (idx + 1), days: isNaN(v) ? (idx + 1) : v };
+        });
+      }
+
+      if (els.btnAddInterval) {
+        els.btnAddInterval.addEventListener('click', function () {
+          var draft = readDraftIntervals();
+          if (draft.length >= 20) {
+            showToast('Maximum 20 revision intervals allowed');
+            return;
+          }
+          var lastDays = draft.length > 0 ? draft[draft.length - 1].days : 0;
+          var nextDays = lastDays < 30 ? Math.max(lastDays + 1, lastDays * 2) : Math.min(3650, lastDays + 30);
+          if (nextDays <= lastDays) nextDays = Math.min(3650, lastDays + 1);
+          draft.push({ label: 'R' + (draft.length + 1), days: nextDays });
+          renderIntervalsInputs(draft);
+        });
+      }
+
+      els.intervalsInputsGrid.addEventListener('click', function (e) {
+        var removeBtn = e.target.closest('[data-remove-interval]');
+        if (!removeBtn) return;
+        var idx = parseInt(removeBtn.dataset.removeInterval, 10);
+        var draft = readDraftIntervals();
+        if (draft.length <= 1) {
+          showToast('At least one revision interval is required');
+          return;
+        }
+        draft.splice(idx, 1);
+        draft = draft.map(function (it, i) { return { label: 'R' + (i + 1), days: it.days }; });
+        renderIntervalsInputs(draft);
+      });
+
       els.intervalsForm.addEventListener('submit', function (e) {
         e.preventDefault();
         var inputs = els.intervalsInputsGrid.querySelectorAll('input[data-interval-index]');
@@ -1452,7 +1539,7 @@
         var applyExisting = els.chkApplyExistingPending.checked;
         try {
           store.updateIntervals(values, applyExisting);
-          showToast('Revision intervals saved');
+          showToast('Revision intervals saved (' + values.length + ' stages)');
           renderSettings();
         } catch (err) {
           showToast(err.message);
@@ -1522,11 +1609,48 @@
         });
       }
 
+      function readDraftNotifTimes() {
+        if (!els.notifTimesList) return ['09:00'];
+        var inputs = els.notifTimesList.querySelectorAll('input[data-notif-time-index]');
+        return Array.prototype.map.call(inputs, function (inp) {
+          return inp.value || '09:00';
+        });
+      }
+
+      if (els.btnAddNotifTime) {
+        els.btnAddNotifTime.addEventListener('click', function () {
+          var times = readDraftNotifTimes();
+          if (times.length >= 10) {
+            showToast('Maximum 10 reminder times allowed');
+            return;
+          }
+          var presets = ['09:00', '14:00', '18:00', '21:00', '07:00', '12:00', '16:00', '20:00', '22:00', '08:00'];
+          var next = presets.find(function (p) { return times.indexOf(p) === -1; }) || '12:00';
+          times.push(next);
+          renderNotifTimesInputs(times);
+        });
+      }
+
+      if (els.notifTimesList) {
+        els.notifTimesList.addEventListener('click', function (e) {
+          var removeBtn = e.target.closest('[data-remove-notif-time]');
+          if (!removeBtn) return;
+          var idx = parseInt(removeBtn.dataset.removeNotifTime, 10);
+          var times = readDraftNotifTimes();
+          if (times.length <= 1) {
+            showToast('At least one reminder time is required');
+            return;
+          }
+          times.splice(idx, 1);
+          renderNotifTimesInputs(times);
+        });
+      }
+
       if (els.notificationsForm) {
         els.notificationsForm.addEventListener('submit', function (e) {
           e.preventDefault();
           var enabled = Boolean(els.chkNotifEnabled.checked);
-          var time = els.inputNotifTime.value || '09:00';
+          var times = readDraftNotifTimes();
 
           if (enabled && notifier) {
             if (!notifier.isSupported()) {
@@ -1538,10 +1662,10 @@
               .requestPermission()
               .then(function (perm) {
                 var allowed = perm === 'granted';
-                store.updateNotificationSettings({ enabled: allowed, time: time });
+                var saved = store.updateNotificationSettings({ enabled: allowed, times: times });
                 renderNotificationSettings();
                 if (allowed) {
-                  showToast('Daily reminder saved for ' + time);
+                  showToast('Daily reminders saved (' + saved.times.join(', ') + ')');
                   notifier.checkAndNotify();
                 } else {
                   showToast('Notification permission was denied');
@@ -1551,9 +1675,9 @@
                 showToast((err && err.message) || 'Could not enable notifications');
               });
           } else {
-            store.updateNotificationSettings({ enabled: false, time: time });
+            store.updateNotificationSettings({ enabled: false, times: times });
             renderNotificationSettings();
-            showToast('Daily reminder disabled');
+            showToast('Daily reminders disabled');
           }
         });
       }
