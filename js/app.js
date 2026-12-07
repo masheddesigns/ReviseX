@@ -42,21 +42,10 @@
       return false;
     }
 
-    function showUpdateSnackbar() {
+    function bindUpdateSnackbarButtons() {
       var bar = document.getElementById('update-snackbar');
       var refreshBtn = document.getElementById('btn-refresh-app');
       var dismissBtn = document.getElementById('btn-dismiss-update');
-      if (!bar) return;
-
-      bar.dataset.updatePending = '1';
-
-      // Defer showing snackbar while any dialog is open
-      if (isAnyModalOpen()) {
-        setTimeout(showUpdateSnackbar, 1500);
-        return;
-      }
-
-      bar.classList.remove('hidden');
       if (refreshBtn && !refreshBtn.dataset.bound) {
         refreshBtn.dataset.bound = '1';
         refreshBtn.addEventListener('click', function () {
@@ -66,11 +55,27 @@
       if (dismissBtn && !dismissBtn.dataset.bound) {
         dismissBtn.dataset.bound = '1';
         dismissBtn.addEventListener('click', function () {
-          delete bar.dataset.updatePending;
-          bar.classList.add('hidden');
+          if (bar) {
+            delete bar.dataset.updatePending;
+            bar.classList.add('hidden');
+          }
         });
       }
     }
+
+    function showUpdateSnackbar() {
+      var bar = document.getElementById('update-snackbar');
+      if (!bar) return;
+
+      bindUpdateSnackbarButtons();
+      bar.dataset.updatePending = '1';
+
+      if (!isAnyModalOpen()) {
+        bar.classList.remove('hidden');
+      }
+    }
+
+    bindUpdateSnackbarButtons();
 
     // Register Service Worker when served over http/https for full offline PWA support
     if (
