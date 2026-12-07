@@ -32,12 +32,58 @@
       ui: ui
     };
 
+    function showUpdateSnackbar() {
+      var bar = document.getElementById('update-snackbar');
+      var refreshBtn = document.getElementById('btn-refresh-app');
+      var dismissBtn = document.getElementById('btn-dismiss-update');
+      if (!bar) return;
+      bar.classList.remove('hidden');
+      if (refreshBtn && !refreshBtn.dataset.bound) {
+        refreshBtn.dataset.bound = '1';
+        refreshBtn.addEventListener('click', function () {
+          global.location.reload();
+        });
+      }
+      if (dismissBtn && !dismissBtn.dataset.bound) {
+        dismissBtn.dataset.bound = '1';
+        dismissBtn.addEventListener('click', function () {
+          bar.classList.add('hidden');
+        });
+      }
+    }
+
     // Register Service Worker when served over http/https for full offline PWA support
     if (
       'serviceWorker' in navigator &&
       (location.protocol === 'https:' || location.protocol === 'http:')
     ) {
-      navigator.serviceWorker.register('./sw.js').catch(function () {
+      var lastUpdateCheck = 0;
+      navigator.serviceWorker.addEventListener('message', function (event) {
+        if (event && event.data && event.data.type === 'SW_UPDATED') {
+          showUpdateSnackbar();
+        }
+      });
+
+      navigator.serviceWorker.register('./sw.js').then(function (reg) {
+        reg.addEventListener('updatefound', function () {
+          var newWorker = reg.installing;
+          if (!newWorker) return;
+          newWorker.addEventListener('statechange', function () {
+            if (newWorker.state === 'installed' && navigator.serviceWorker.controller) {
+              showUpdateSnackbar();
+            }
+          });
+        });
+
+        document.addEventListener('visibilitychange', function () {
+          if (document.visibilityState === 'visible' && navigator.onLine) {
+            if (Date.now() - lastUpdateCheck > 5 * 60 * 1000) {
+              lastUpdateCheck = Date.now();
+              reg.update().catch(function () {});
+            }
+          }
+        });
+      }).catch(function () {
         // Ignore registration failures in restricted environments
       });
     }
