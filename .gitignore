@@ -4,3 +4,4 @@ native/capacitor/www/
 native/capacitor/android/
 native/tauri/www/
 native/tauri/src-tauri/target/
+js/config.local.js
