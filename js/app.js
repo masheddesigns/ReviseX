@@ -66,7 +66,11 @@
         }
       });
 
-      navigator.serviceWorker.register('./sw.js').then(function (reg) {
+      navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).then(function (reg) {
+        if (navigator.onLine) {
+          lastUpdateCheck = Date.now();
+          reg.update().catch(function () {});
+        }
         reg.addEventListener('updatefound', function () {
           var newWorker = reg.installing;
           if (!newWorker) return;

@@ -1,5 +1,5 @@
 var CACHE_PREFIX = 'ssc-revision-tracker-';
-var CACHE_NAME = CACHE_PREFIX + 'b8';
+var CACHE_NAME = CACHE_PREFIX + 'b9';
 var ASSETS = [
   './',
   './index.html',
@@ -70,27 +70,26 @@ self.addEventListener('fetch', function (event) {
     return;
   }
 
-  // Stale-while-revalidate for tracker-owned assets
+  // Network-first for app shell so online refreshes immediately show new builds;
+  // falls back to cache seamlessly when offline.
   event.respondWith(
     caches.open(CACHE_NAME).then(function (cache) {
-      return cache.match(event.request).then(function (cached) {
-        var fetchPromise = fetch(event.request)
-          .then(function (response) {
-            if (response && response.status === 200 && response.type === 'basic') {
-              cache.put(event.request, response.clone());
-            }
-            return response;
-          })
-          .catch(function () {
+      return fetch(event.request)
+        .then(function (response) {
+          if (response && response.status === 200 && response.type === 'basic') {
+            cache.put(event.request, response.clone());
+          }
+          return response;
+        })
+        .catch(function () {
+          return cache.match(event.request).then(function (cached) {
             if (cached) return cached;
             if (event.request.mode === 'navigate') {
               return cache.match('./index.html');
             }
             return new Response('Offline', { status: 503, statusText: 'Offline' });
           });
-
-        return cached || fetchPromise;
-      });
+        });
     })
   );
 });
