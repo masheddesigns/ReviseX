@@ -34,9 +34,12 @@
       ui: ui
     };
 
-    function isEntryModalOpen() {
-      var modal = document.getElementById('modal-entry');
-      return Boolean(modal && !modal.classList.contains('hidden'));
+    function isAnyModalOpen() {
+      var modals = document.querySelectorAll('.modal-backdrop');
+      for (var i = 0; i < modals.length; i++) {
+        if (!modals[i].classList.contains('hidden')) return true;
+      }
+      return false;
     }
 
     function showUpdateSnackbar() {
@@ -45,8 +48,10 @@
       var dismissBtn = document.getElementById('btn-dismiss-update');
       if (!bar) return;
 
-      // Defer showing snackbar while user is actively filling the entry form
-      if (isEntryModalOpen()) {
+      bar.dataset.updatePending = '1';
+
+      // Defer showing snackbar while any dialog is open
+      if (isAnyModalOpen()) {
         setTimeout(showUpdateSnackbar, 1500);
         return;
       }
@@ -61,6 +66,7 @@
       if (dismissBtn && !dismissBtn.dataset.bound) {
         dismissBtn.dataset.bound = '1';
         dismissBtn.addEventListener('click', function () {
+          delete bar.dataset.updatePending;
           bar.classList.add('hidden');
         });
       }

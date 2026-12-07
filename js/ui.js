@@ -21,6 +21,34 @@
       return '<span class="subject-badge subject-' + escapeHtml(subj) + '"' + styleAttr + '>' +
         escapeHtml(subj) + '</span>';
     }
+    var DRAFTS_SESSION_KEY = 'ssc_entry_drafts_v1';
+
+    function loadSessionDrafts() {
+      var map = Object.create(null);
+      try {
+        var raw = window.sessionStorage && window.sessionStorage.getItem(DRAFTS_SESSION_KEY);
+        if (raw) {
+          var parsed = JSON.parse(raw);
+          if (parsed && typeof parsed === 'object') {
+            Object.keys(parsed).forEach(function (k) {
+              if (k !== '__proto__' && k !== 'constructor' && k !== 'prototype') {
+                map[k] = parsed[k];
+              }
+            });
+          }
+        }
+      } catch (e) {}
+      return map;
+    }
+
+    function persistSessionDrafts() {
+      try {
+        if (window.sessionStorage) {
+          window.sessionStorage.setItem(DRAFTS_SESSION_KEY, JSON.stringify(state.entryDrafts));
+        }
+      } catch (e) {}
+    }
+
     var state = {
       activeView: 'timeline',
       selectedDate: DateUtils.getTodayISO(),
@@ -34,7 +62,7 @@
       searchLimit: 50,
       overdueLimit: 30,
       overdueExpanded: false,
-      entryDrafts: Object.create(null),
+      entryDrafts: loadSessionDrafts(),
       pendingDraftDate: null,
       lastFocusedElement: null,
       confirmAction: null
@@ -205,11 +233,22 @@
       });
     }
 
+    function syncUpdateSnackbarVisibility() {
+      var bar = document.getElementById('update-snackbar');
+      if (!bar) return;
+      if (isAnyModalOpen()) {
+        bar.classList.add('hidden');
+      } else if (bar.dataset.updatePending === '1') {
+        bar.classList.remove('hidden');
+      }
+    }
+
     function openModal(modalEl) {
       if (!isAnyModalOpen()) {
         state.lastFocusedElement = document.activeElement;
       }
       modalEl.classList.remove('hidden');
+      syncUpdateSnackbarVisibility();
       setTimeout(function () {
         var focusables = getFocusableElements(modalEl);
         if (focusables.length > 0) {
@@ -220,6 +259,7 @@
 
     function closeModal(modalEl) {
       modalEl.classList.add('hidden');
+      syncUpdateSnackbarVisibility();
       if (!isAnyModalOpen() && state.lastFocusedElement && typeof state.lastFocusedElement.focus === 'function') {
         var toFocus = state.lastFocusedElement;
         state.lastFocusedElement = null;
@@ -237,6 +277,7 @@
       ].forEach(function (m) {
         m.classList.add('hidden');
       });
+      syncUpdateSnackbarVisibility();
       if (state.lastFocusedElement && typeof state.lastFocusedElement.focus === 'function') {
         var toFocus = state.lastFocusedElement;
         state.lastFocusedElement = null;
@@ -594,6 +635,7 @@
       var questions = els.entryQuestionsInput.value;
       if (!topic && !questions) {
         delete state.entryDrafts[dateKey];
+        persistSessionDrafts();
         return;
       }
       state.entryDrafts[dateKey] = {
@@ -602,6 +644,7 @@
         questions: questions,
         studyDate: dateKey
       };
+      persistSessionDrafts();
     }
 
     function getOtherDraft(targetDate) {
@@ -1242,6 +1285,7 @@
           if (state.pendingDraftDate) {
             delete state.entryDrafts[state.pendingDraftDate];
             state.pendingDraftDate = null;
+            persistSessionDrafts();
           }
           if (els.entryDraftBanner) els.entryDraftBanner.classList.add('hidden');
           els.entryTopicInput.focus();
@@ -1287,6 +1331,7 @@
           } else {
             store.addEntry(payload);
             delete state.entryDrafts[payload.studyDate];
+            persistSessionDrafts();
             state.selectedDate = payload.studyDate;
             showToast('Study entry saved & 7 revisions scheduled');
           }
