@@ -120,6 +120,9 @@
       inputImportData: document.getElementById('input-import-data'),
       btnRestoreRecovery: document.getElementById('btn-restore-recovery'),
       btnClearAllData: document.getElementById('btn-clear-all-data'),
+      appVersionText: document.getElementById('app-version-text'),
+      appBuildText: document.getElementById('app-build-text'),
+      appUpdatedText: document.getElementById('app-updated-text'),
 
       // Modals
       modalEntry: document.getElementById('modal-entry'),
@@ -1064,6 +1067,17 @@
       renderGDriveStatus();
       if (els.btnRestoreRecovery) {
         els.btnRestoreRecovery.classList.toggle('hidden', !store.hasRecoverySnapshot());
+      }
+      renderAppInfo();
+    }
+
+    function renderAppInfo() {
+      var info = window.SSC_APP_INFO;
+      if (!info) return;
+      if (els.appVersionText) els.appVersionText.textContent = 'v' + (info.version || '1.0.0');
+      if (els.appBuildText) els.appBuildText.textContent = '#' + (info.build || 1);
+      if (els.appUpdatedText) {
+        els.appUpdatedText.textContent = info.updatedAt ? formatSyncTime(info.updatedAt) : '—';
       }
     }
 

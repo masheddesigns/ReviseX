@@ -12,6 +12,7 @@
   <link rel="icon" type="image/svg+xml" href="icons/icon.svg" />
   <link rel="apple-touch-icon" href="icons/icon-192.png" />
   <link rel="stylesheet" href="css/styles.css" />
+  <script defer src="js/version.js"></script>
   <script defer src="js/date-utils.js"></script>
   <script defer src="js/idb-storage.js"></script>
   <script defer src="js/store.js"></script>
@@ -290,6 +291,24 @@
               Permanently remove all study entries and reset revision intervals to defaults.
             </p>
             <button type="button" class="btn btn-danger-outline" id="btn-clear-all-data">Clear All Study Data</button>
+          </div>
+
+          <div class="panel-card">
+            <h2 class="panel-title">App Info &amp; Build</h2>
+            <div class="app-info-grid">
+              <div class="app-info-row">
+                <span class="app-info-label">Version</span>
+                <span class="app-info-value" id="app-version-text">1.2.0</span>
+              </div>
+              <div class="app-info-row">
+                <span class="app-info-label">Build</span>
+                <span class="app-info-value" id="app-build-text">#1</span>
+              </div>
+              <div class="app-info-row">
+                <span class="app-info-label">Last Updated</span>
+                <span class="app-info-value" id="app-updated-text">—</span>
+              </div>
+            </div>
           </div>
         </div>
       </section>

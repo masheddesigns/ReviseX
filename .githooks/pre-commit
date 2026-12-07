@@ -1,0 +1,5 @@
+#!/bin/sh
+set -e
+
+node scripts/bump-build.js
+git add js/version.js sw.js

@@ -1,9 +1,10 @@
 var CACHE_PREFIX = 'ssc-revision-tracker-';
-var CACHE_NAME = CACHE_PREFIX + 'v4';
+var CACHE_NAME = CACHE_PREFIX + 'b2';
 var ASSETS = [
   './',
   './index.html',
   './css/styles.css',
+  './js/version.js',
   './js/date-utils.js',
   './js/idb-storage.js',
   './js/store.js',
