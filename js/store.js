@@ -5,6 +5,7 @@
 
   var STORAGE_KEY = 'ssc_smart_revision_tracker_v1';
   var RECOVERY_KEY = 'ssc_smart_revision_recovery_v1';
+  var LEGACY_PREFERENCES_KEY = 'ssc_study_preferences_v1';
   var CHANNEL_NAME = 'ssc_revision_tracker_sync';
   var SCHEMA_VERSION = 2;
 
@@ -90,6 +91,63 @@
 
   function isActiveEntry(entry) {
     return Boolean(entry && !entry.deletedAt);
+  }
+
+  function revisionsByStage(revisions) {
+    var byStage = new Map();
+    revisions.forEach(function (revision) {
+      var current = byStage.get(revision.label);
+      if (!current || (revision.completed && !current.completed)) byStage.set(revision.label, revision);
+    });
+    return byStage;
+  }
+
+  function sortRevisionStages(revisions) {
+    return revisions.sort(function (first, second) {
+      return first.label.localeCompare(second.label, 'en', { numeric: true });
+    });
+  }
+
+  function sanitizeRevisionPlan(plan) {
+    if (!plan || !Array.isArray(plan.stages) || !Number.isFinite(Date.parse(plan.updatedAt))) return null;
+    return {
+      updatedAt: new Date(plan.updatedAt).toISOString(),
+      stages: Array.from(new Set(plan.stages.filter(function (stage) {
+        return typeof stage === 'string' && stage.length > 0;
+      }))).sort()
+    };
+  }
+
+  function recoverLegacyRevisionPlan(entry, intervals, settingsUpdatedAt) {
+    var revisions = entry.revisions;
+    if (!Array.isArray(revisions) || revisions.length === 0 || revisions.some(function (revision) {
+      return !revision || typeof revision.label !== 'string';
+    })) return null;
+
+    var pending = revisions.filter(function (revision) { return !revision.completed; });
+    var stamp = pending.length ? pending[0].scheduleUpdatedAt : entry.updatedAt;
+    if (!Number.isFinite(Date.parse(stamp))) return null;
+    if (!pending.every(function (revision) { return revision.scheduleUpdatedAt === stamp; })) return null;
+
+    var revisionsByLabel = revisionsByStage(revisions);
+    var matchesSettings = intervals.every(function (interval) {
+      var revision = revisionsByLabel.get(interval.label);
+      return revision && (revision.completed || revision.intervalDays === interval.days);
+    }) && pending.every(function (revision) {
+      return intervals.some(function (interval) { return interval.label === revision.label; });
+    });
+
+    // The legacy scheduler stamped every pending stage together when it applied a schedule.
+    // A later settings edit can change the settings stamp without changing those revisions.
+    if (stamp === settingsUpdatedAt && stamp === entry.updatedAt && matchesSettings) {
+      return sanitizeRevisionPlan({ updatedAt: stamp, stages: intervals.map(function (interval) {
+        return interval.label;
+      }) });
+    }
+    if (pending.length && Date.parse(stamp) > Date.parse(entry.createdAt)) {
+      return sanitizeRevisionPlan({ updatedAt: stamp, stages: Array.from(revisionsByLabel.keys()) });
+    }
+    return null;
   }
 
   function buildRevisions(studyDate, intervals, existingRevisions, timestampISO) {
@@ -184,10 +242,39 @@
         localRevision: 0,
         resetAt: null,
         resetEpoch: 0,
+        resetId: null,
+        studyPreferences: null,
         isDirty: false
       },
       entries: []
     };
+  }
+
+  function sanitizeStudyPreferences(raw) {
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+    return {
+      pins: Array.isArray(raw.pins) ? Array.from(new Set(raw.pins.filter(function (id) {
+        return typeof id === 'string' && id;
+      }))) : [],
+      examDate: DateUtils.parseISO(raw.examDate) ? raw.examDate.trim() : '',
+      updatedAt: Number.isFinite(Date.parse(raw.updatedAt)) ? new Date(raw.updatedAt).toISOString() : null
+    };
+  }
+
+  function isStudyDate(date) {
+    var parsed = DateUtils.parseISO(date);
+    return Boolean(parsed && parsed.year <= 9999);
+  }
+
+  function revisionLabel(revision, index) {
+    return revision && typeof revision.label === 'string' && revision.label
+      ? revision.label : ('R' + (index + 1));
+  }
+
+  function newerStudyPreferences(current, incoming) {
+    if (!incoming) return current;
+    if (!current || (incoming.updatedAt || '') > (current.updatedAt || '')) return incoming;
+    return current;
   }
 
   function sanitizeSubjectsList(list) {
@@ -207,7 +294,7 @@
     return clean.length > 0 ? clean.slice(0, 12) : DEFAULT_SUBJECTS.slice();
   }
 
-  function sanitizeEntry(entry, intervals) {
+  function sanitizeEntry(entry, intervals, settingsUpdatedAt) {
     if (!entry || typeof entry !== 'object') return null;
 
     // Minimal tombstone support (deleted entries have no topic/subject required)
@@ -232,7 +319,7 @@
       entry.subject.trim().length === 0 ||
       typeof entry.topic !== 'string' ||
       entry.topic.trim().length === 0 ||
-      !DateUtils.parseISO(entry.studyDate)
+      !isStudyDate(entry.studyDate)
     ) {
       return null;
     }
@@ -250,7 +337,7 @@
           : DateUtils.addDaysISO(entry.studyDate, days);
         var completed = Boolean(rev && rev.completed);
         return {
-          label: (rev && rev.label) || ('R' + (idx + 1)),
+          label: revisionLabel(rev, idx),
           intervalDays: days,
           dueDate: dueDate,
           completed: completed,
@@ -265,6 +352,8 @@
       revisions = buildRevisions(entry.studyDate, intervals, null, entry.updatedAt || null);
     }
 
+    var revisionPlan = sanitizeRevisionPlan(entry.revisionPlan) ||
+      recoverLegacyRevisionPlan(entry, intervals, settingsUpdatedAt);
     return {
       id: typeof entry.id === 'string' && entry.id ? entry.id : generateId(),
       subject: entry.subject.trim(),
@@ -275,7 +364,8 @@
       updatedAt: entry.updatedAt || entry.createdAt || new Date().toISOString(),
       deletedAt: null,
       epoch: typeof entry.epoch === 'number' && !isNaN(entry.epoch) ? entry.epoch : 0,
-      revisions: revisions
+      revisions: sortRevisionStages(Array.from(revisionsByStage(revisions).values())),
+      revisionPlan: revisionPlan
     };
   }
 
@@ -299,6 +389,10 @@
       if (typeof raw.meta.resetEpoch === 'number' && !isNaN(raw.meta.resetEpoch)) {
         base.meta.resetEpoch = raw.meta.resetEpoch;
       }
+      if (typeof raw.meta.resetId === 'string' && raw.meta.resetId) {
+        base.meta.resetId = raw.meta.resetId;
+      }
+      base.meta.studyPreferences = sanitizeStudyPreferences(raw.meta.studyPreferences);
       if (typeof raw.meta.localRevision === 'number' && !isNaN(raw.meta.localRevision)) {
         base.meta.localRevision = raw.meta.localRevision;
       }
@@ -340,7 +434,7 @@
 
     if (Array.isArray(raw.entries)) {
       base.entries = raw.entries
-        .map(function (entry) { return sanitizeEntry(entry, base.settings.intervals); })
+        .map(function (entry) { return sanitizeEntry(entry, base.settings.intervals, base.settings.updatedAt); })
         .filter(Boolean);
     }
 
@@ -392,13 +486,14 @@
       if (isNaN(q) || q < 0) {
         throw new Error('Invalid backup: entry "' + entry.topic + '" has invalid question count.');
       }
-      if (!DateUtils.parseISO(entry.studyDate)) {
+      if (!isStudyDate(entry.studyDate)) {
         throw new Error('Invalid backup: entry "' + entry.topic + '" has invalid study date.');
       }
       if (entry.revisions !== undefined) {
         if (!Array.isArray(entry.revisions) || entry.revisions.length === 0) {
           throw new Error('Invalid backup: entry "' + entry.topic + '" has malformed revisions.');
         }
+        var seenStages = new Set();
         for (var r = 0; r < entry.revisions.length; r++) {
           var rev = entry.revisions[r];
           if (!rev || typeof rev !== 'object') {
@@ -411,6 +506,11 @@
           if (!DateUtils.parseISO(rev.dueDate)) {
             throw new Error('Invalid backup: entry "' + entry.topic + '" has invalid revision due date.');
           }
+          var stage = revisionLabel(rev, r);
+          if (seenStages.has(stage)) {
+            throw new Error('Invalid backup: entry "' + entry.topic + '" has duplicate revision stage "' + stage + '".');
+          }
+          seenStages.add(stage);
         }
       }
       activeCount += 1;
@@ -430,7 +530,9 @@
   }
 
   function createStore(storageAdapter) {
+    var durableStorage = Boolean(storageAdapter);
     var storage = storageAdapter || getDefaultStorage();
+    var legacyStudyPreferences = loadLegacyStudyPreferences();
     var state = loadState();
     var listeners = [];
     var storageError = null;
@@ -451,14 +553,29 @@
 
     if (!storageAdapter && typeof global.addEventListener === 'function') {
       global.addEventListener('storage', function (event) {
+        if (event && event.key === RECOVERY_KEY) {
+          recoveryCache = event.newValue;
+        }
         if (event && event.key === STORAGE_KEY && event.newValue) {
           try {
             var incoming = sanitizeState(JSON.parse(event.newValue));
+            var sameGeneration = incoming.meta.resetEpoch === state.meta.resetEpoch &&
+              !hasCompetingReplacement(state, incoming);
+            var preferences = sameGeneration
+              ? newerStudyPreferences(state.meta.studyPreferences, incoming.meta.studyPreferences)
+              : incoming.meta.studyPreferences;
             if (
-              (incoming.meta.localRevision || 0) > (state.meta.localRevision || 0) ||
-              (incoming.meta.lastModifiedAt || '') > (state.meta.lastModifiedAt || '')
+              incoming.meta.resetEpoch > state.meta.resetEpoch ||
+              (sameGeneration && (
+                (incoming.meta.localRevision || 0) > (state.meta.localRevision || 0) ||
+                (incoming.meta.lastModifiedAt || '') > (state.meta.lastModifiedAt || '')
+              ))
             ) {
               state = incoming;
+              state.meta.studyPreferences = preferences;
+              notifyListeners();
+            } else if (sameGeneration && preferences !== state.meta.studyPreferences) {
+              state.meta.studyPreferences = preferences;
               notifyListeners();
             }
           } catch (e) {
@@ -474,6 +591,7 @@
           var probe = '__ssc_probe__';
           global.localStorage.setItem(probe, '1');
           global.localStorage.removeItem(probe);
+          durableStorage = true;
           return global.localStorage;
         }
       } catch (e) {
@@ -527,11 +645,90 @@
       }
     }
 
+    function loadLegacyStudyPreferences() {
+      try {
+        return sanitizeStudyPreferences(JSON.parse(storage.getItem(LEGACY_PREFERENCES_KEY)));
+      } catch (e) {
+        return null;
+      }
+    }
+
+    function copyStudyPreferences(snapshot) {
+      return sanitizeStudyPreferences(snapshot.meta.studyPreferences || legacyStudyPreferences) ||
+        { pins: [], examDate: '', updatedAt: null };
+    }
+
+    function getStudyPreferences() {
+      return copyStudyPreferences(state);
+    }
+
+    function stampStudyPreferences(preferences, previous) {
+      var last = Date.parse(previous.updatedAt) || 0;
+      preferences.updatedAt = new Date(Math.max(Date.now(), last + 1)).toISOString();
+      return preferences;
+    }
+
+    function updateStudyPreferences(updates) {
+      var snapshot = buildIDBMetaSnapshot();
+      var expected = Object.assign({}, snapshot.meta);
+      snapshot.meta = expected;
+      function prepare(saved) {
+        var current = sanitizeStudyPreferences(saved) || getStudyPreferences();
+        return stampStudyPreferences(sanitizeStudyPreferences(Object.assign({}, current, updates)), current);
+      }
+      function readMirror() {
+        var raw = storage.getItem(STORAGE_KEY);
+        return raw ? JSON.parse(raw) : Object.assign({}, state);
+      }
+      function writeMirror(prefs, mirror) {
+        var meta = mirror.meta || {};
+        if ((meta.resetEpoch || 0) > expected.resetEpoch || hasCompetingReplacement(state, { meta: meta })) {
+          throw new Error('The study log was replaced in another tab. Reload before retrying your change.');
+        }
+        mirror.meta = Object.assign({}, meta, { studyPreferences: newerStudyPreferences(meta.studyPreferences, prefs) });
+        storage.setItem(STORAGE_KEY, JSON.stringify(mirror));
+      }
+      function publish(prefs) {
+        if (state.meta.resetEpoch === expected.resetEpoch && state.meta.resetId === expected.resetId) {
+          state.meta.studyPreferences = newerStudyPreferences(state.meta.studyPreferences, prefs);
+          broadcastCommit('preferences-put');
+          notifyListeners();
+        }
+      }
+      if (!storageAdapter && global.SSCIndexedDB) {
+        return global.SSCIndexedDB.setStudyPreferences('app_meta', snapshot, prepare)
+          .then(function (prefs) {
+            try { writeMirror(prefs, readMirror()); } catch (e) {}
+            publish(prefs);
+          });
+      }
+      try {
+        if (!durableStorage) throw new Error('Unable to save preferences on this device.');
+        var mirror = readMirror();
+        var prefs = prepare(mirror.meta && mirror.meta.studyPreferences);
+        writeMirror(prefs, mirror);
+        publish(prefs);
+        return Promise.resolve();
+      } catch (err) {
+        return Promise.reject(err);
+      }
+    }
+
     function handleCrossTabMessage(msg) {
       if (!msg || typeof msg !== 'object') return;
       if (msg.senderTabId && msg.senderTabId === tabId) return;
+      if (msg.meta && (msg.meta.resetEpoch || 0) < state.meta.resetEpoch) return;
+      if (msg.meta && msg.meta.resetEpoch > state.meta.resetEpoch) {
+        msg = { type: 'full-sync' };
+      }
+      if (msg.meta && !hasCompetingReplacement(state, { meta: msg.meta })) {
+        var preferences = sanitizeStudyPreferences(msg.meta.studyPreferences);
+        state.meta.studyPreferences = newerStudyPreferences(state.meta.studyPreferences, preferences);
+      }
 
-      if (msg.type === 'entry-put' && msg.entry) {
+      if (msg.type === 'preferences-put') {
+        notifyListeners();
+      } else if (msg.type === 'entry-put' && msg.entry) {
         var incomingEntry = sanitizeEntry(msg.entry, state.settings.intervals);
         if (!incomingEntry) return;
         var found = false;
@@ -568,8 +765,11 @@
       } else if (msg.type === 'full-sync') {
         hydrateFromIDB().then(function (changed) {
           if (!changed) {
-            state = loadState();
-            notifyListeners();
+            var stored = loadState();
+            if (stored.meta.resetEpoch >= state.meta.resetEpoch) {
+              state = stored;
+              notifyListeners();
+            }
           }
         });
       }
@@ -724,17 +924,32 @@
           var localMod = (state.meta && state.meta.lastModifiedAt) || '';
 
           var idbIsNewer =
-            idbRev > localRev ||
-            (idbRev === localRev && idbMod > localMod) ||
-            (idbState.entries.length > 0 && state.entries.length === 0 && !state.meta.resetAt);
+            idbState.meta.resetEpoch > state.meta.resetEpoch ||
+            (idbState.meta.resetEpoch === state.meta.resetEpoch && (
+              hasCompetingReplacement(state, idbState) ||
+              idbRev > localRev ||
+              (idbRev === localRev && idbMod > localMod) ||
+              (idbState.entries.length > 0 && state.entries.length === 0 && !state.meta.resetAt)
+            ));
 
           if (idbIsNewer) {
+            if (idbState.meta.resetEpoch === state.meta.resetEpoch && !hasCompetingReplacement(state, idbState)) {
+              idbState.meta.studyPreferences = newerStudyPreferences(state.meta.studyPreferences, idbState.meta.studyPreferences);
+            }
             state = idbState;
             try {
               storage.setItem(STORAGE_KEY, JSON.stringify(state));
             } catch (e) {}
             notifyListeners();
             return true;
+          }
+          if (idbState.meta.resetEpoch === state.meta.resetEpoch) {
+            var preferences = newerStudyPreferences(state.meta.studyPreferences, idbState.meta.studyPreferences);
+            if (preferences !== state.meta.studyPreferences) {
+              state.meta.studyPreferences = preferences;
+              notifyListeners();
+              return true;
+            }
           }
           return false;
         })
@@ -877,7 +1092,7 @@
       if (isNaN(questions) || questions < 0) {
         throw new Error('Please enter a valid number of questions (0 or more).');
       }
-      if (!DateUtils.parseISO(data.studyDate)) {
+    if (!isStudyDate(data.studyDate)) {
         throw new Error('Please select a valid original study date.');
       }
       return {
@@ -977,10 +1192,11 @@
       if (!entry || !entry.revisions[revisionIndex]) {
         throw new Error('Revision not found.');
       }
-      var now = new Date().toISOString();
       var rev = entry.revisions[revisionIndex];
       var nextCompleted =
         typeof forceCompleted === 'boolean' ? forceCompleted : !rev.completed;
+      var plan = entry.revisionPlan;
+      var now = new Date(Math.max(Date.now(), (Date.parse(entry.updatedAt) || 0) + 1)).toISOString();
 
       rev.completed = nextCompleted;
       rev.updatedAt = now;
@@ -991,13 +1207,18 @@
       } else {
         rev.completedAt = null;
         rev.completedDate = null;
+        if (plan && plan.stages.indexOf(rev.label) === -1) {
+          plan.stages.push(rev.label);
+          plan.stages.sort();
+          plan.updatedAt = now;
+        }
       }
       entry.updatedAt = now;
       persist({ changedEntry: entry });
       return rev;
     }
 
-    function updateIntervals(dayValues, applyToExistingPending) {
+    function validateIntervals(dayValues) {
       if (!Array.isArray(dayValues) || dayValues.length < 1 || dayValues.length > 20) {
         throw new Error('Between 1 and 20 revision intervals are required.');
       }
@@ -1022,40 +1243,66 @@
         }
       }
 
-      var now = new Date().toISOString();
+      return newIntervals;
+    }
+
+    function planEntrySchedule(entry, intervals, now) {
+      var existing = revisionsByStage(entry.revisions);
+      var stages = intervals.map(function (interval) { return interval.label; }).sort();
+      var changes = { moved: 0, added: 0, removed: 0 };
+      var revisions = intervals.map(function (interval) {
+        var old = existing.get(interval.label);
+        if (old && old.completed) return old;
+        var dueDate = DateUtils.addDaysISO(entry.studyDate, interval.days);
+        if (!old) changes.added += 1;
+        else if (old.dueDate !== dueDate) changes.moved += 1;
+        return {
+          label: interval.label,
+          intervalDays: interval.days,
+          dueDate: dueDate,
+          completed: false,
+          completedAt: null,
+          completedDate: null,
+          updatedAt: now,
+          scheduleUpdatedAt: now,
+          completedUpdatedAt: old ? old.completedUpdatedAt : null
+        };
+      });
+      existing.forEach(function (revision, stage) {
+        if (stages.indexOf(stage) !== -1) return;
+        if (revision.completed) revisions.push(revision);
+        else changes.removed += 1;
+      });
+      return { revisions: sortRevisionStages(revisions), stages: stages, changes: changes };
+    }
+
+    function previewIntervalChanges(dayValues) {
+      var intervals = validateIntervals(dayValues);
+      var totals = { moved: 0, added: 0, removed: 0 };
+      getEntries().forEach(function (entry) {
+        var changes = planEntrySchedule(entry, intervals, null).changes;
+        totals.moved += changes.moved;
+        totals.added += changes.added;
+        totals.removed += changes.removed;
+      });
+      return totals;
+    }
+
+    function updateIntervals(dayValues, applyToExistingPending) {
+      var newIntervals = validateIntervals(dayValues);
+      var now = new Date(Math.max(Date.now(), (Date.parse(state.settings.updatedAt) || 0) + 1)).toISOString();
       state.settings.intervals = newIntervals;
       state.settings.updatedAt = now;
 
       if (applyToExistingPending) {
-        state.entries.forEach(function (entry) {
-          if (!isActiveEntry(entry)) return;
-          var nextRevs = [];
-          newIntervals.forEach(function (targetInterval, idx) {
-            var existingRev = entry.revisions[idx];
-            if (existingRev && existingRev.completed) {
-              nextRevs.push(existingRev);
-            } else {
-              nextRevs.push({
-                label: targetInterval.label,
-                intervalDays: targetInterval.days,
-                dueDate: DateUtils.addDaysISO(entry.studyDate, targetInterval.days),
-                completed: false,
-                completedAt: null,
-                completedDate: null,
-                updatedAt: now,
-                scheduleUpdatedAt: now,
-                completedUpdatedAt: (existingRev && existingRev.completedUpdatedAt) || null
-              });
-            }
-          });
-          // Preserve any already-completed revisions beyond the new length
-          for (var j = newIntervals.length; j < entry.revisions.length; j++) {
-            if (entry.revisions[j] && entry.revisions[j].completed) {
-              nextRevs.push(entry.revisions[j]);
-            }
-          }
-          entry.revisions = nextRevs;
-          entry.updatedAt = now;
+        getEntries().forEach(function (entry) {
+          var plan = entry.revisionPlan;
+          var entryTime = new Date(Math.max(Date.parse(now), (Date.parse(entry.updatedAt) || 0) + 1,
+            (Date.parse(plan && plan.updatedAt) || 0) + 1)).toISOString();
+          var schedule = planEntrySchedule(entry, newIntervals, entryTime);
+          entry.revisionPlan = { updatedAt: entryTime, stages: schedule.stages };
+          entry.revisions = schedule.revisions;
+          entry.updatedAt = entryTime;
         });
       }
 
@@ -1139,7 +1386,7 @@
       state.entries.forEach(function (entry) {
         if (!isActiveEntry(entry)) return;
         entry.revisions.forEach(function (rev, idx) {
-          if (!rev.completed && rev.dueDate < today) {
+          if (!rev.completed && DateUtils.compareISO(rev.dueDate, today) < 0) {
             list.push({
               entry: entry,
               revision: rev,
@@ -1150,7 +1397,7 @@
       });
       list.sort(function (a, b) {
         if (a.revision.dueDate !== b.revision.dueDate) {
-          return a.revision.dueDate < b.revision.dueDate ? -1 : 1;
+          return DateUtils.compareISO(a.revision.dueDate, b.revision.dueDate);
         }
         if (a.revisionIndex !== b.revisionIndex) {
           return a.revisionIndex - b.revisionIndex;
@@ -1319,7 +1566,7 @@
           } else {
             bucket.revisionsPending += 1;
             totalRevisionsPending += 1;
-            if (rev.dueDate < today) {
+            if (DateUtils.compareISO(rev.dueDate, today) < 0) {
               overduePending += 1;
             } else if (rev.dueDate === today) {
               dueTodayPending += 1;
@@ -1344,12 +1591,82 @@
       };
     }
 
-    function exportData() {
+    function getWeeklyReview(referenceDate) {
+      var today = DateUtils.parseISO(referenceDate) ? referenceDate : DateUtils.getTodayISO();
+      var calendarDate = DateUtils.parseISO(today);
+      var weekday = new Date(Date.UTC(calendarDate.year, calendarDate.month - 1, calendarDate.day)).getUTCDay();
+      var monday = DateUtils.addDaysISO(today, -((weekday + 6) % 7));
+      var review = { startDate: monday, endDate: today, topics: 0, questions: 0, completed: 0, bySubject: [] };
+      var subjects = new Map();
+      getEntries().forEach(function (entry) {
+        var studied = DateUtils.compareISO(entry.studyDate, monday) >= 0 && DateUtils.compareISO(entry.studyDate, today) <= 0;
+        var completed = entry.revisions.filter(function (revision) {
+          if (!revision.completed) return false;
+          var date = revision.completedDate;
+          if (!DateUtils.parseISO(date) && revision.completedAt) {
+            var recorded = new Date(revision.completedAt);
+            if (Number.isFinite(recorded.getTime())) {
+              date = DateUtils.toISO(recorded.getFullYear(), recorded.getMonth() + 1, recorded.getDate());
+            }
+          }
+          return DateUtils.parseISO(date) && DateUtils.compareISO(date, monday) >= 0 && DateUtils.compareISO(date, today) <= 0;
+        }).length;
+        if (!studied && !completed) return;
+
+        if (!subjects.has(entry.subject)) {
+          subjects.set(entry.subject, { subject: entry.subject, topics: 0, questions: 0, completed: 0 });
+        }
+        var subject = subjects.get(entry.subject);
+        if (studied) {
+          subject.topics += 1;
+          subject.questions += entry.questions;
+          review.topics += 1;
+          review.questions += entry.questions;
+        }
+        subject.completed += completed;
+        review.completed += completed;
+      });
+      review.bySubject = Array.from(subjects.values()).sort(function (first, second) {
+        return first.subject.localeCompare(second.subject);
+      });
+      return review;
+    }
+
+    function exportData(snapshot) {
+      snapshot = snapshot || state;
+      return serializeBackup(snapshot, copyStudyPreferences(snapshot));
+    }
+
+    function exportSyncData() {
+      return serializeBackup(state, undefined);
+    }
+
+    function matchesSyncBackup(raw) {
+      var payload = raw && (raw.data || raw);
+      if (!payload || !Array.isArray(payload.entries)) return false;
+
+      function comparable(snapshot) {
+        var normalized = sanitizeState(snapshot);
+        var settings = normalized.settings;
+        settings.subjectColors = Object.keys(settings.subjectColors).sort().map(function (subject) {
+          return [subject, settings.subjectColors[subject]];
+        });
+        return JSON.stringify([
+          normalized.meta.resetEpoch, normalized.meta.resetId, normalized.meta.resetAt, settings,
+          normalized.entries.sort(function (a, b) { return a.id.localeCompare(b.id); })
+        ]);
+      }
+
+      return comparable(state) === comparable(payload);
+    }
+
+    function serializeBackup(snapshot, preferences) {
+      var meta = Object.assign({}, snapshot.meta, { studyPreferences: preferences });
       return JSON.stringify(
         {
           app: 'SSC Smart Revision Tracker',
           exportedAt: new Date().toISOString(),
-          data: state
+          data: Object.assign({}, snapshot, { meta: meta })
         },
         null,
         2
@@ -1384,7 +1701,38 @@
       }
     }
 
-    function restoreRecoverySnapshot() {
+    function createReplacementState(payload, current) {
+      current = current || state;
+      var replacement = sanitizeState(payload);
+      var epoch = current.entries.concat(replacement.entries).reduce(function (max, entry) {
+        return Math.max(max, entry.epoch || 0);
+      }, Math.max(current.meta.resetEpoch || 0, replacement.meta.resetEpoch || 0)) + 1;
+      var now = new Date().toISOString();
+      replacement.meta.deviceId = current.meta.deviceId;
+      replacement.meta.lastSyncedAt = current.meta.lastSyncedAt;
+      replacement.meta.localRevision = Math.max(current.meta.localRevision || 0, state.meta.localRevision || 0);
+      replacement.meta.resetEpoch = epoch;
+      replacement.meta.resetAt = now;
+      replacement.meta.resetId = generateDeviceId();
+      var previousPreferences = copyStudyPreferences(current);
+      replacement.meta.studyPreferences = replacement.meta.studyPreferences
+        ? stampStudyPreferences(replacement.meta.studyPreferences, previousPreferences)
+        : previousPreferences;
+      replacement.settings.updatedAt = now;
+      replacement.entries.forEach(function (entry) {
+        entry.epoch = epoch;
+        entry.updatedAt = now;
+        if (entry.revisionPlan) entry.revisionPlan.updatedAt = now;
+        entry.revisions.forEach(function (revision) {
+          revision.updatedAt = now;
+          revision.scheduleUpdatedAt = now;
+          revision.completedUpdatedAt = now;
+        });
+      });
+      return replacement;
+    }
+
+    function getRecoveryBackup() {
       var raw = recoveryCache;
       if (!raw) {
         try {
@@ -1394,55 +1742,48 @@
       if (!raw) {
         throw new Error('No recovery snapshot available.');
       }
+      return raw;
+    }
+
+    function restoreRecoverySnapshot() {
+      var raw = getRecoveryBackup();
       var validated = validateBackup(raw);
-      var currentDeviceId = state.meta && state.meta.deviceId ? state.meta.deviceId : generateDeviceId();
-      var currentLastSynced = state.meta ? state.meta.lastSyncedAt : null;
-      var currentRevision = (state.meta && state.meta.localRevision) || 0;
-      var currentResetEpoch = (state.meta && state.meta.resetEpoch) || 0;
-      var now = new Date().toISOString();
-
-      state = sanitizeState(validated.payload);
-      var maxEntryEpoch = state.entries.reduce(function (m, e) {
-        return Math.max(m, e.epoch || 0);
-      }, 0);
-      var causalRestoreEpoch = Math.max(currentResetEpoch, maxEntryEpoch) + 1;
-
-      state.meta.deviceId = currentDeviceId;
-      state.meta.lastSyncedAt = currentLastSynced;
-      state.meta.localRevision = currentRevision;
-      state.meta.resetEpoch = currentResetEpoch;
-      state.meta.resetAt = null;
-      state.settings.updatedAt = now;
-
-      // Stamp restored entries with a causal epoch > currentResetEpoch (immune to wall-clock skew)
-      state.entries.forEach(function (entry) {
-        entry.epoch = causalRestoreEpoch;
-        entry.updatedAt = now;
-        if (Array.isArray(entry.revisions)) {
-          entry.revisions.forEach(function (rev) {
-            rev.updatedAt = now;
-            rev.scheduleUpdatedAt = now;
-            rev.completedUpdatedAt = now;
-          });
-        }
-      });
-
+      state = createReplacementState(validated.payload);
       persist();
       return state;
     }
 
-    function importData(jsonString) {
+    function restoreRecoverySnapshotAsync() {
+      return Promise.resolve().then(function () {
+        var raw = getRecoveryBackup();
+        var validated = validateBackup(raw);
+        return commitReplacement(function () { return validated.payload; }, raw);
+      });
+    }
+
+    function importData(jsonString, replaceSyncedLog) {
       var validated = validateBackup(jsonString);
       saveRecoverySnapshot();
 
+      if (replaceSyncedLog) {
+        state = createReplacementState(validated.payload);
+        persist();
+        return state;
+      }
       var currentDeviceId = state.meta && state.meta.deviceId ? state.meta.deviceId : generateDeviceId();
       var currentLastSynced = state.meta ? state.meta.lastSyncedAt : null;
       var currentRevision = (state.meta && state.meta.localRevision) || 0;
       var currentResetEpoch = (state.meta && state.meta.resetEpoch) || 0;
+      var currentResetId = state.meta.resetId;
+      var previousPreferences = getStudyPreferences();
       state = sanitizeState(validated.payload);
+      state.meta.studyPreferences = state.meta.studyPreferences
+        ? stampStudyPreferences(state.meta.studyPreferences, previousPreferences)
+        : previousPreferences;
       state.meta.deviceId = currentDeviceId;
       state.meta.lastSyncedAt = currentLastSynced;
       state.meta.localRevision = currentRevision;
+      if (currentResetEpoch > state.meta.resetEpoch) state.meta.resetId = currentResetId;
       state.meta.resetEpoch = Math.max(currentResetEpoch, state.meta.resetEpoch || 0);
       state.entries.forEach(function (e) {
         if ((e.epoch || 0) < state.meta.resetEpoch) {
@@ -1455,52 +1796,50 @@
 
     function importDataAsync(jsonString) {
       var validated = validateBackup(jsonString);
-      return saveRecoverySnapshot().then(function (savedRecovery) {
-        if (!savedRecovery) {
-          throw new Error('Cannot import: failed to save a durable recovery copy of your current data.');
-        }
+      return commitReplacement(function () { return validated.payload; });
+    }
 
-        var currentDeviceId = state.meta && state.meta.deviceId ? state.meta.deviceId : generateDeviceId();
-        var currentLastSynced = state.meta ? state.meta.lastSyncedAt : null;
-        var currentRevision = (state.meta && state.meta.localRevision) || 0;
-        var currentResetEpoch = (state.meta && state.meta.resetEpoch) || 0;
-        var now = new Date().toISOString();
-
-        var nextState = sanitizeState(validated.payload);
-        nextState.meta.deviceId = currentDeviceId;
-        nextState.meta.lastSyncedAt = currentLastSynced;
-        nextState.meta.localRevision = currentRevision + 1;
-        nextState.meta.lastModifiedAt = now;
+    function commitReplacement(selectPayload, retainedRecovery) {
+      function prepare(current) {
+        var nextState = createReplacementState(selectPayload(current), current);
+        nextState.meta.localRevision += 1;
+        nextState.meta.lastModifiedAt = nextState.meta.resetAt;
         nextState.meta.isDirty = true;
-        nextState.meta.resetEpoch = Math.max(currentResetEpoch, nextState.meta.resetEpoch || 0);
-        nextState.entries.forEach(function (e) {
-          if ((e.epoch || 0) < nextState.meta.resetEpoch) {
-            e.epoch = nextState.meta.resetEpoch;
-          }
+        return { state: nextState, recovery: retainedRecovery || exportData(current) };
+      }
+
+      var useIndexedDB = !storageAdapter && global.SSCIndexedDB;
+      var commit = useIndexedDB
+        ? global.SSCIndexedDB.replaceState('app_meta', RECOVERY_KEY, function (meta, entries) {
+          return prepare(meta ? sanitizeState({
+            version: meta.version, settings: meta.settings, meta: meta.meta, entries: entries
+          }) : state);
+        })
+        : Promise.resolve().then(function () {
+          if (!durableStorage) throw new Error('Cannot replace your study log without a durable recovery copy.');
+          var stored = loadState();
+          var current = stored.meta.resetEpoch > state.meta.resetEpoch ||
+            (stored.meta.resetEpoch === state.meta.resetEpoch && stored.meta.localRevision > state.meta.localRevision)
+            ? stored : state;
+          var result = prepare(current);
+          storage.setItem(RECOVERY_KEY, result.recovery);
+          storage.setItem(STORAGE_KEY, JSON.stringify(result.state));
+          return result;
         });
 
-        var commitPromise;
-        if (!storageAdapter && global.SSCIndexedDB && typeof global.SSCIndexedDB.commitAllState === 'function') {
-          commitPromise = global.SSCIndexedDB.commitAllState(
-            nextState.entries,
-            'app_meta',
-            { version: nextState.version, settings: nextState.settings, meta: nextState.meta }
-          );
-        } else {
-          commitPromise = Promise.resolve(true);
-        }
-
-        // Publish to memory, localStorage, and UI only AFTER durable commit succeeds
-        return commitPromise.then(function () {
-          state = nextState;
+      return commit.then(function (result) {
+        state = result.state;
+        recoveryCache = result.recovery;
+        if (useIndexedDB) {
           try {
+            storage.setItem(RECOVERY_KEY, result.recovery);
             storage.setItem(STORAGE_KEY, JSON.stringify(state));
           } catch (e) {}
-          clearStorageError();
-          broadcastCommit('full-sync', null);
-          notifyListeners();
-          return state;
-        });
+        }
+        clearStorageError();
+        broadcastCommit('full-sync', null);
+        notifyListeners();
+        return state;
       });
     }
 
@@ -1508,6 +1847,7 @@
       var deviceId = state.meta && state.meta.deviceId ? state.meta.deviceId : generateDeviceId();
       var lastSyncedAt = state.meta ? state.meta.lastSyncedAt : null;
       var currentRevision = (state.meta && state.meta.localRevision) || 0;
+      var preferences = getStudyPreferences();
       var maxEntryEpoch = state.entries.reduce(function (m, e) {
         return Math.max(m, (e && e.epoch) || 0);
       }, 0);
@@ -1521,6 +1861,8 @@
       state.meta.lastSyncedAt = lastSyncedAt;
       state.meta.resetAt = now;
       state.meta.resetEpoch = nextResetEpoch;
+      state.meta.resetId = generateDeviceId();
+      state.meta.studyPreferences = preferences;
       state.meta.localRevision = currentRevision;
       persist();
     }
@@ -1549,26 +1891,41 @@
           : { entry: localEntry, changedLocal: false, needsPush: localTs > remoteTs };
       }
 
-      // Both active: base fields from newer entry, but merge each revision independently!
+      // Merge the applied schedule separately from each stage's completion.
       var useRemoteBase = remoteTs > localTs;
       var base = useRemoteBase ? JSON.parse(JSON.stringify(remoteEntry)) : JSON.parse(JSON.stringify(localEntry));
       var changedLocal = useRemoteBase;
       var needsPush = localTs > remoteTs;
-
-      var maxRevs = Math.max(localEntry.revisions.length, remoteEntry.revisions.length);
+      var localPlan = localEntry.revisionPlan;
+      var remotePlan = remoteEntry.revisionPlan;
+      var localPlanKey = localPlan ? localPlan.updatedAt + JSON.stringify(localPlan.stages) : '';
+      var remotePlanKey = remotePlan ? remotePlan.updatedAt + JSON.stringify(remotePlan.stages) : '';
+      base.revisionPlan = remotePlanKey > localPlanKey ? remotePlan : localPlan;
+      if (remotePlanKey > localPlanKey) changedLocal = true;
+      if (localPlanKey > remotePlanKey) needsPush = true;
+      var activeStages = base.revisionPlan ? new Set(base.revisionPlan.stages) : null;
+      var localStages = revisionsByStage(localEntry.revisions);
+      var remoteStages = revisionsByStage(remoteEntry.revisions);
+      var stages = new Set(Array.from(localStages.keys()).concat(Array.from(remoteStages.keys())));
       var mergedRevs = [];
-      for (var i = 0; i < maxRevs; i++) {
-        var lRev = localEntry.revisions[i];
-        var rRev = remoteEntry.revisions[i];
+      stages.forEach(function (stage) {
+        var lRev = localStages.get(stage);
+        var rRev = remoteStages.get(stage);
+        var retired = activeStages && !activeStages.has(stage);
+        if (retired && !(lRev && lRev.completed) && !(rRev && rRev.completed)) {
+          if (lRev) changedLocal = true;
+          if (rRev) needsPush = true;
+          return;
+        }
         if (!lRev) {
           mergedRevs.push(rRev);
           changedLocal = true;
-          continue;
+          return;
         }
         if (!rRev) {
           mergedRevs.push(lRev);
           needsPush = true;
-          continue;
+          return;
         }
         var lSchedTs = lRev.scheduleUpdatedAt || lRev.updatedAt || localTs;
         var rSchedTs = rRev.scheduleUpdatedAt || rRev.updatedAt || remoteTs;
@@ -1579,6 +1936,12 @@
         var compWinner = rCompTs > lCompTs
           ? rRev
           : (lCompTs > rCompTs ? lRev : (rRev.completed && !lRev.completed ? rRev : lRev));
+
+        if (retired && !compWinner.completed) {
+          changedLocal = true;
+          needsPush = true;
+          return;
+        }
 
         if (schedWinner === rRev && (rRev.dueDate !== lRev.dueDate || rRev.intervalDays !== lRev.intervalDays)) {
           changedLocal = true;
@@ -1603,42 +1966,130 @@
           scheduleUpdatedAt: rSchedTs > lSchedTs ? rSchedTs : lSchedTs,
           completedUpdatedAt: rCompTs > lCompTs ? rCompTs : lCompTs
         });
-      }
-      base.revisions = mergedRevs;
+      });
+      base.revisions = sortRevisionStages(mergedRevs);
       if (changedLocal && needsPush) {
-        base.updatedAt = new Date().toISOString();
+        var now = new Date().toISOString();
+        if (now > base.updatedAt) base.updatedAt = now;
       }
       return { entry: base, changedLocal: changedLocal, needsPush: needsPush };
     }
 
-    function mergeWithRemote(remoteRaw) {
-      var payload = remoteRaw && remoteRaw.data ? remoteRaw.data : remoteRaw;
-      var remote = sanitizeState(payload);
+    function readRemote(raw) {
+      return sanitizeState(raw && raw.data ? raw.data : raw);
+    }
 
-      var needsPush = Boolean(state.meta && state.meta.isDirty);
+    function hasCompetingReplacement(local, remote) {
+      return local.meta.resetEpoch > 0 &&
+        local.meta.resetEpoch === remote.meta.resetEpoch &&
+        local.meta.resetId !== remote.meta.resetId &&
+        // An older client can carry the same reset timestamp without its ID.
+        (Boolean(local.meta.resetId && remote.meta.resetId) || local.meta.resetAt !== remote.meta.resetAt);
+    }
+
+    function collectReplacementGroups(backups, current) {
+      var local = sanitizeState(current);
+      var snapshots = [local].concat(backups.map(readRemote));
+      var epoch = snapshots.reduce(function (max, snapshot) { return Math.max(max, snapshot.meta.resetEpoch); }, 0);
+      if (epoch === 0) return [];
+      snapshots = snapshots.filter(function (snapshot) { return snapshot.meta.resetEpoch === epoch; });
+      var explicitIds = new Map();
+      snapshots.forEach(function (snapshot) {
+        var meta = snapshot.meta;
+        if (!meta.resetId) return;
+        if (!explicitIds.has(meta.resetAt)) explicitIds.set(meta.resetAt, new Set());
+        explicitIds.get(meta.resetAt).add(meta.resetId);
+      });
+      var groups = new Map();
+      snapshots.forEach(function (snapshot) {
+        var meta = snapshot.meta;
+        var ids = explicitIds.get(meta.resetAt);
+        var key = meta.resetId || (ids && ids.size === 1 ? ids.values().next().value : '');
+        if (!key) key = explicitIds.size ? 'legacy:' + (meta.resetAt || '') : 'legacy';
+        var match = groups.get(key);
+        if (match) {
+          match.backups.push(snapshot);
+        } else {
+          groups.set(key, {
+            key: key,
+            snapshot: snapshot,
+            backups: [snapshot],
+            local: snapshot === local
+          });
+        }
+      });
+      return Array.from(groups.values());
+    }
+
+    function getReplacementChoices(backups) {
+      var groups = collectReplacementGroups(backups, state);
+      if (groups.length < 2) return [];
+      return groups.map(function (group) {
+        var entries = mergeReplacementGroup(group).entries.filter(isActiveEntry);
+        return {
+          key: group.key,
+          local: group.local,
+          date: group.snapshot.meta.resetAt,
+          count: entries.length,
+          topics: entries.slice(0, 3).map(function (entry) { return entry.topic; })
+        };
+      });
+    }
+
+    function mergeReplacementGroup(group, current) {
+      var merged = sanitizeState(current || group.snapshot);
+      group.backups.slice(1).forEach(function (backup) {
+        reconcileStates(merged, backup);
+      });
+      return merged;
+    }
+
+    function resolveReplacement(backups, key) {
+      var expectedEpoch = state.meta.resetEpoch;
+      var expectedId = state.meta.resetId;
+      return commitReplacement(function (current) {
+        if (current.meta.resetEpoch !== expectedEpoch || current.meta.resetId !== expectedId) {
+          throw new Error('The study log changed in another tab. Sync again to review the current backups.');
+        }
+        var selected = collectReplacementGroups(backups, current).find(function (group) { return group.key === key; });
+        if (!selected) throw new Error('That backup has changed. Sync again to review the available backups.');
+
+        var payload = mergeReplacementGroup(selected, selected.local ? current : null);
+        payload.settings.notifications = current.settings.notifications;
+        payload.meta.studyPreferences = null;
+        return payload;
+      });
+    }
+
+    function reconcileStates(local, remote) {
+      var needsPush = Boolean(local.meta.isDirty);
       var changedLocal = false;
 
-      var localResetEpoch = (state.meta && state.meta.resetEpoch) || 0;
-      var remoteResetEpoch = (remote.meta && remote.meta.resetEpoch) || 0;
+      var localResetEpoch = local.meta.resetEpoch || 0;
+      var remoteResetEpoch = remote.meta.resetEpoch || 0;
       var effectiveResetEpoch = Math.max(localResetEpoch, remoteResetEpoch);
 
-      var localResetAt = (state.meta && state.meta.resetAt) || '';
-      var remoteResetAt = (remote.meta && remote.meta.resetAt) || '';
+      var localResetAt = local.meta.resetAt || '';
+      var remoteResetAt = remote.meta.resetAt || '';
       var effectiveResetAt = localResetAt > remoteResetAt ? localResetAt : remoteResetAt;
 
       if (remoteResetEpoch > localResetEpoch) {
-        state.meta.resetEpoch = remoteResetEpoch;
-        state.meta.resetAt = remoteResetAt || state.meta.resetAt;
+        local.meta.resetEpoch = remoteResetEpoch;
+        local.meta.resetAt = remote.meta.resetAt;
+        local.meta.resetId = remote.meta.resetId;
         changedLocal = true;
       } else if (localResetEpoch > remoteResetEpoch) {
         needsPush = true;
-      }
-
-      if (remoteResetAt > localResetAt) {
-        state.meta.resetAt = remoteResetAt;
+      } else if (localResetEpoch === 0) {
+        if (remoteResetAt > localResetAt) {
+          local.meta.resetAt = remoteResetAt;
+          changedLocal = true;
+        } else if (localResetAt > remoteResetAt) {
+          needsPush = true;
+        }
+      } else if (!local.meta.resetId && remote.meta.resetId) {
+        local.meta.resetId = remote.meta.resetId;
         changedLocal = true;
-      } else if (localResetAt > remoteResetAt) {
-        needsPush = true;
       }
 
       function isWipedByReset(entry) {
@@ -1651,7 +2102,7 @@
       }
 
       var localMap = Object.create(null);
-      state.entries.forEach(function (localEntry) {
+      local.entries.forEach(function (localEntry) {
         if (isWipedByReset(localEntry)) {
           changedLocal = true;
           return;
@@ -1692,32 +2143,42 @@
         return mergedMap[id];
       });
 
-      // Merge settings by updatedAt
-      var localSettingsTs = (state.settings && state.settings.updatedAt) || '';
+      // Replacements win over settings from earlier generations, even with clock skew.
+      var localSettingsTs = local.settings.updatedAt || '';
       var remoteSettingsTs = (remote.settings && remote.settings.updatedAt) || '';
-      if (remoteSettingsTs > localSettingsTs) {
-        state.settings = {
+      var settingsOrder = remoteResetEpoch === localResetEpoch
+        ? remoteSettingsTs.localeCompare(localSettingsTs)
+        : remoteResetEpoch - localResetEpoch;
+      if (settingsOrder > 0) {
+        local.settings = {
           intervals: cloneIntervals(remote.settings.intervals),
           subjects: sanitizeSubjectsList(remote.settings.subjects),
           subjectColors: sanitizeSubjectColors(remote.settings.subjectColors),
-          notifications: state.settings.notifications || sanitizeNotificationSettings(null),
+          notifications: local.settings.notifications || sanitizeNotificationSettings(null),
           updatedAt: remote.settings.updatedAt
         };
         changedLocal = true;
-      } else if (localSettingsTs > remoteSettingsTs) {
+      } else if (settingsOrder < 0) {
         needsPush = true;
       }
 
-      state.entries = mergedEntries;
-      if (changedLocal) {
-        persist({ skipMarkDirty: true });
-      }
+      local.entries = mergedEntries;
 
       return {
         merged: true,
         changedLocal: changedLocal,
         needsPush: needsPush
       };
+    }
+
+    function mergeWithRemote(remoteRaw) {
+      var remote = readRemote(remoteRaw);
+      if (hasCompetingReplacement(state, remote)) {
+        return { merged: false, conflict: true, changedLocal: false, needsPush: false };
+      }
+      var result = reconcileStates(state, remote);
+      if (result.changedLocal) persist({ skipMarkDirty: true });
+      return result;
     }
 
     function getSyncMeta() {
@@ -1764,6 +2225,8 @@
       hydrateFromIDB: hydrateFromIDB,
       getState: getState,
       getIntervals: getIntervals,
+      getStudyPreferences: getStudyPreferences,
+      updateStudyPreferences: updateStudyPreferences,
       getSubjects: getSubjects,
       getSubjectColor: getSubjectColor,
       updateSubjects: updateSubjects,
@@ -1777,6 +2240,7 @@
       deleteEntry: deleteEntry,
       toggleRevision: toggleRevision,
       updateIntervals: updateIntervals,
+      previewIntervalChanges: previewIntervalChanges,
       resetIntervalsToDefault: resetIntervalsToDefault,
       getStudyLogForDate: getStudyLogForDate,
       getRevisionsDueForDate: getRevisionsDueForDate,
@@ -1785,14 +2249,20 @@
       searchEntries: searchEntries,
       getTopicSuggestions: getTopicSuggestions,
       getStats: getStats,
+      getWeeklyReview: getWeeklyReview,
       validateBackup: validateBackup,
       exportData: exportData,
+      exportSyncData: exportSyncData,
+      matchesSyncBackup: matchesSyncBackup,
       importData: importData,
       importDataAsync: importDataAsync,
       hasRecoverySnapshot: hasRecoverySnapshot,
       restoreRecoverySnapshot: restoreRecoverySnapshot,
+      restoreRecoverySnapshotAsync: restoreRecoverySnapshotAsync,
       clearAllData: clearAllData,
       mergeWithRemote: mergeWithRemote,
+      getReplacementChoices: getReplacementChoices,
+      resolveReplacement: resolveReplacement,
       getSyncMeta: getSyncMeta,
       markSynced: markSynced
     };

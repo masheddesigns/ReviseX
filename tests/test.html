@@ -421,6 +421,166 @@
       assertEqual(multiNotif.times.length, 3, 'Deduplicates and stores multiple reminder times');
       assertEqual(multiNotif.times[0], '08:30', 'Reminder times sorted chronologically');
 
+      // Weekly review counts study and completion dates independently.
+      var weeklyStore = StoreFactory.createStore(createMemoryStorage());
+      var studyThisWeek = weeklyStore.addEntry({ subject: 'Maths', topic: 'Algebra', questions: 12, studyDate: '2026-12-07' });
+      var studyLastWeek = weeklyStore.addEntry({ subject: 'GK', topic: 'History', questions: 25, studyDate: '2026-12-06' });
+      weeklyStore.addEntry({ subject: 'English', topic: 'Grammar', questions: 30, studyDate: '2026-12-11' });
+      studyLastWeek.revisions[0].completed = true;
+      studyLastWeek.revisions[0].completedDate = '2026-12-08';
+      studyThisWeek.revisions[0].completed = true;
+      studyThisWeek.revisions[0].completedDate = '2026-12-11';
+      var week = weeklyStore.getWeeklyReview('2026-12-09');
+      assertEqual(week.startDate, '2026-12-07', 'Weekly review starts on Monday');
+      assertEqual(week.topics, 1, 'Weekly review excludes past-week and future study entries');
+      assertEqual(week.questions, 12, 'Weekly review sums questions from entries studied this week');
+      assertEqual(week.completed, 1, 'Revision completed this week counts even if its topic was studied earlier');
+      assertEqual(week.bySubject.find(function (row) { return row.subject === 'GK'; }).completed, 1,
+        'Subject breakdown includes completion-only activity');
+
+      // A schedule preview preserves the current state and reports changes to pending revisions.
+      var previewStore = StoreFactory.createStore(createMemoryStorage());
+      previewStore.updateIntervals([1, 3, 7], false);
+      var previewEntry = previewStore.addEntry({ subject: 'Maths', topic: 'Fractions', questions: 4, studyDate: '2026-12-01' });
+      previewStore.toggleRevision(previewEntry.id, 0, true);
+      var preview = previewStore.previewIntervalChanges([2, 4]);
+      assertEqual(preview.moved, 1, 'Schedule preview counts moved pending revisions');
+      assertEqual(preview.removed, 1, 'Schedule preview counts removed pending revisions');
+      assertEqual(previewStore.previewIntervalChanges([1, 3, 7, 15]).added, 1, 'Schedule preview counts added pending revisions');
+      assertEqual(previewEntry.revisions.length, 3, 'Preview does not change the current schedule');
+      previewStore.updateIntervals([2, 4], false);
+      assertEqual(previewEntry.revisions[1].dueDate, '2026-12-04', 'Changing the default leaves existing due dates intact');
+
+      // Schedule membership and completion are merged by stage, including archived completions.
+      var stageStore = StoreFactory.createStore(createMemoryStorage());
+      var stageEntry = stageStore.addEntry({ subject: 'Maths', topic: 'Geometry', questions: 4, studyDate: '2026-12-01' });
+      stageStore.toggleRevision(stageEntry.id, 6, true);
+      var staleSchedule = stageStore.exportData();
+      stageStore.updateIntervals([1, 3, 7], true);
+      assertEqual(stageStore.previewIntervalChanges([1, 3, 7, 15, 30, 60, 120]).added, 3,
+        'Expanding the schedule previews only the missing stages');
+      stageStore.mergeWithRemote(JSON.parse(staleSchedule));
+      assertEqual(stageStore.getEntryById(stageEntry.id).revisions.map(function (revision) {
+        return revision.label;
+      }).join(','), 'R1,R2,R3,R7', 'Older schedule does not revive removed pending stages');
+      var otherStageStore = StoreFactory.createStore(createMemoryStorage());
+      otherStageStore.importData(staleSchedule);
+      otherStageStore.mergeWithRemote(JSON.parse(stageStore.exportData()));
+      assertEqual(otherStageStore.getEntryById(stageEntry.id).revisions.length, 4,
+        'Schedule removals propagate when the older device pulls the new plan');
+      stageStore.updateIntervals([1, 3, 7, 15, 30, 60, 120], true);
+      var restoredStages = stageStore.getEntryById(stageEntry.id).revisions;
+      assertEqual(restoredStages.map(function (revision) { return revision.label; }).join(','),
+        'R1,R2,R3,R4,R5,R6,R7', 'Expanding preserves stable stage identity and order');
+      assertEqual(restoredStages[6].completed, true, 'Expanding keeps the original completed R7');
+      assertEqual(restoredStages[3].completed, false, 'Expanding adds an independent pending R4');
+
+      var legacyStore = StoreFactory.createStore(createMemoryStorage());
+      var legacyEntry = legacyStore.addEntry({
+        subject: 'Maths', topic: 'Legacy geometry', questions: 4, studyDate: '2026-11-01'
+      });
+      var legacyBefore = JSON.parse(legacyStore.exportData());
+      var legacyAfter = JSON.parse(legacyStore.exportData());
+      var legacyStamp = new Date(Date.parse(legacyEntry.createdAt) + 1000).toISOString();
+      legacyAfter.data.settings.intervals = legacyAfter.data.settings.intervals.slice(0, 3);
+      legacyAfter.data.settings.updatedAt = legacyStamp;
+      legacyAfter.data.entries[0].updatedAt = legacyStamp;
+      legacyAfter.data.entries[0].revisions = legacyAfter.data.entries[0].revisions.slice(0, 3);
+      legacyAfter.data.entries[0].revisions.forEach(function (revision) {
+        revision.updatedAt = legacyStamp;
+        revision.scheduleUpdatedAt = legacyStamp;
+      });
+      legacyStore.importData(JSON.stringify(legacyAfter));
+      legacyStore.mergeWithRemote(legacyBefore);
+      assertEqual(legacyStore.getEntryById(legacyEntry.id).revisions.length, 3,
+        'Legacy applied schedule survives an older device snapshot without a plan');
+
+      legacyAfter.data.settings.intervals = legacyBefore.data.settings.intervals;
+      legacyAfter.data.settings.updatedAt = new Date(Date.parse(legacyStamp) + 1000).toISOString();
+      legacyStore.importData(JSON.stringify(legacyAfter));
+      legacyStore.mergeWithRemote(legacyBefore);
+      assertEqual(legacyStore.getEntryById(legacyEntry.id).revisions.length, 3,
+        'Later changes to defaults do not erase a legacy applied schedule');
+
+      var replaceStore = StoreFactory.createStore(createMemoryStorage());
+      replaceStore.addEntry({ subject: 'Maths', topic: 'Before restore', questions: 2, studyDate: '2026-11-01' });
+      var beforeReplacement = JSON.parse(replaceStore.exportData());
+      beforeReplacement.data.settings.updatedAt = '2099-01-01T00:00:00.000Z';
+      var newLog = StoreFactory.createStore(createMemoryStorage());
+      newLog.updateSubjects(['Science']);
+      newLog.addEntry({ subject: 'Science', topic: 'Restored topic', questions: 3, studyDate: '2026-11-02' });
+      replaceStore.importData(newLog.exportData(), true);
+      var afterReplacement = JSON.parse(replaceStore.exportData());
+      replaceStore.mergeWithRemote(beforeReplacement);
+      assertEqual(replaceStore.getEntries().map(function (entry) { return entry.topic; }).join(','),
+        'Restored topic', 'Replacing the synced log prevents older records from reappearing');
+      assertEqual(replaceStore.getSubjects()[0], 'Science', 'Earlier generations cannot overwrite restored settings');
+      replaceStore.restoreRecoverySnapshot();
+      replaceStore.mergeWithRemote(afterReplacement);
+      assertEqual(replaceStore.getEntries().map(function (entry) { return entry.topic; }).join(','),
+        'Before restore', 'Undoing a replacement also supersedes its synced snapshot');
+
+      var competingStore = StoreFactory.createStore(createMemoryStorage());
+      var competingLog = StoreFactory.createStore(createMemoryStorage());
+      competingLog.addEntry({ subject: 'English', topic: 'Other restored topic', questions: 4, studyDate: '2026-11-02' });
+      competingStore.importData(competingLog.exportData(), true);
+      var competingBackup = JSON.parse(competingStore.exportData());
+      var restoreDevice = StoreFactory.createStore(createMemoryStorage());
+      restoreDevice.importData(JSON.stringify(afterReplacement));
+      // Independent devices can replace the log in the same millisecond.
+      competingBackup.data.meta.resetAt = afterReplacement.data.meta.resetAt;
+      assertEqual(restoreDevice.getReplacementChoices([competingBackup]).length, 2,
+        'Concurrent restores with identical clocks remain distinct');
+      assertEqual(restoreDevice.mergeWithRemote(competingBackup).conflict, true,
+        'Merging competing replacements reports a conflict');
+      assertEqual(restoreDevice.getEntries()[0].topic, 'Restored topic',
+        'A competing replacement leaves the current log untouched');
+      var freshDevice = StoreFactory.createStore(createMemoryStorage());
+      assertEqual(freshDevice.getReplacementChoices([competingBackup, afterReplacement]).length, 2,
+        'A third device detects the conflict before adopting either backup');
+      assertEqual(freshDevice.getReplacementChoices([afterReplacement, afterReplacement]).length, 0,
+        'Different devices carrying the same restore can sync normally');
+
+      var backupStorage = createMemoryStorage();
+      var backupStore = StoreFactory.createStore(backupStorage);
+      var boundaryEntry = backupStore.addEntry({
+        subject: 'Maths', topic: 'Year boundary', questions: 2, studyDate: '9999-12-31'
+      });
+      backupStore.updateStudyPreferences({ pins: [boundaryEntry.id], examDate: '2030-04-05' });
+      var fullBackup = backupStore.exportData();
+      var restoredBackup = StoreFactory.createStore(createMemoryStorage());
+      restoredBackup.importData(fullBackup, true);
+      assertEqual(restoredBackup.getStudyPreferences().pins[0], boundaryEntry.id, 'JSON restores pinned topics');
+      assertEqual(restoredBackup.getStudyPreferences().examDate, '2030-04-05', 'JSON restores the exam date');
+      assertEqual(JSON.parse(backupStore.exportSyncData()).data.meta.studyPreferences, undefined,
+        'Drive exports do not include device-local study preferences');
+      assertEqual(restoredBackup.getEntryById(boundaryEntry.id).revisions[0].dueDate, '10000-01-01',
+        'A revision that crosses into a five-digit year survives a backup round trip');
+      assertEqual(restoredBackup.getOverdueRevisions('9999-12-31').length, 0, 'A five-digit due date stays upcoming');
+      var oldBackup = JSON.parse(fullBackup);
+      delete oldBackup.data.meta.studyPreferences;
+      restoredBackup.importData(JSON.stringify(oldBackup), true);
+      assertEqual(restoredBackup.getStudyPreferences().examDate, '2030-04-05',
+        'An older backup leaves existing study preferences in place');
+      var uploadedBackup = JSON.parse(backupStore.exportSyncData());
+      backupStore.markSynced('2026-12-07T08:00:00.000Z');
+      assertEqual(backupStore.matchesSyncBackup(uploadedBackup), true,
+        'A sync timestamp change alone does not require a new backup');
+      backupStore.toggleRevision(boundaryEntry.id, 0, true);
+      assertEqual(backupStore.matchesSyncBackup(uploadedBackup), false,
+        'A completed revision makes the saved Drive backup out of date');
+      var malformedBackup = JSON.parse(fullBackup);
+      malformedBackup.data.entries[0].revisions[1].label = malformedBackup.data.entries[0].revisions[0].label;
+      var duplicateRejected = false;
+      try {
+        restoredBackup.importData(JSON.stringify(malformedBackup), true);
+      } catch (error) {
+        duplicateRejected = error.message.indexOf('duplicate revision stage') >= 0;
+      }
+      assertEqual(duplicateRejected, true, 'Duplicate revision stages are rejected before importing');
+      assertEqual(restoredBackup.getEntryById(boundaryEntry.id).revisions.length, boundaryEntry.revisions.length,
+        'A rejected import preserves all existing revisions');
+
       var summary = 'TOTAL: ' + (passed + failed) + ' | PASSED: ' + passed + ' | FAILED: ' + failed;
       document.getElementById('test-output').textContent = summary + '\n\n' + logs.join('\n');
       document.title = (failed === 0 ? 'ALL_TESTS_PASSED' : 'TESTS_FAILED') + ' (' + passed + '/' + (passed + failed) + ')';

@@ -1516,6 +1516,18 @@ button {
   margin-bottom: 12px;
 }
 
+.gdrive-conflict {
+  overflow-wrap: anywhere;
+}
+
+.gdrive-conflict .input-control {
+  margin-bottom: 8px;
+}
+
+.gdrive-conflict .panel-desc:empty {
+  display: none;
+}
+
 .gdrive-status-row {
   display: flex;
   align-items: center;
@@ -1573,6 +1585,63 @@ button {
   line-height: 1.4;
 }
 
+.backup-activity {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 176px), 1fr));
+  gap: 10px 16px;
+  margin: 10px 0 0;
+}
+
+.backup-activity[hidden] {
+  display: none;
+}
+
+.backup-activity dt {
+  color: var(--text-secondary);
+  font-size: 0.8rem;
+}
+
+.backup-activity dd {
+  margin: 2px 0 0;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.backup-local-activity {
+  margin-bottom: 12px;
+}
+
+.backup-devices {
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+}
+
+.backup-device-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.backup-device-list li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 4px 12px;
+  padding: 8px 0;
+  overflow-wrap: anywhere;
+}
+
+.backup-device-list li + li {
+  border-top: 1px solid var(--border);
+}
+
+.backup-device-detail {
+  color: var(--text-secondary);
+  font-size: 0.8rem;
+}
+
 .gdrive-client-config {
   margin-bottom: 14px;
 }
@@ -1608,6 +1677,8 @@ button {
 }
 
 .sync-header-pill.sync-pill-offline,
+.sync-header-pill.sync-pill-conflict,
+.sync-strip-pill.sync-pill-conflict,
 .sync-header-pill.sync-pill-needs_auth {
   background: var(--amber-soft);
   color: var(--amber);
@@ -2024,4 +2095,162 @@ button {
   align-items: center;
   gap: 6px;
   flex-shrink: 0;
+}
+
+/* Study tools */
+.review-heading-actions,
+.stats-period,
+.search-filter-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.review-heading-actions {
+  justify-content: flex-end;
+}
+
+.stats-period {
+  margin-bottom: 16px;
+}
+
+.search-date-row .input-control {
+  min-width: 0;
+}
+
+.exam-countdown {
+  width: fit-content;
+  margin: 0 0 12px;
+  padding: 6px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  color: var(--accent-text);
+  background: var(--bg-elevated);
+}
+
+.focus-review-content {
+  display: grid;
+  gap: 10px;
+  overflow-wrap: anywhere;
+}
+
+.focus-review-content .panel-title {
+  margin: 0;
+}
+
+.focus-review-actions,
+#modal-detail .modal-footer {
+  flex-wrap: wrap;
+}
+
+.weekly-subjects-heading {
+  margin-bottom: 10px;
+}
+
+.weekly-stats {
+  grid-template-columns: repeat(auto-fit, minmax(116px, 1fr));
+}
+
+/* Settings navigation */
+.settings-layout {
+  display: grid;
+  grid-template-columns: minmax(168px, 220px) minmax(0, 1fr);
+  gap: 16px;
+  max-width: 960px;
+  margin: 0 auto;
+}
+
+.settings-menu,
+.settings-page,
+.release-history {
+  display: grid;
+  align-content: start;
+  gap: 10px;
+}
+
+.settings-page[hidden] {
+  display: none;
+}
+
+.settings-menu button {
+  display: grid;
+  gap: 3px;
+  min-height: 48px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg-elevated);
+  text-align: left;
+}
+
+.settings-menu button[aria-current="true"] {
+  border-color: var(--accent-text);
+  background: var(--accent-soft);
+}
+
+.settings-menu button span {
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+
+.settings-layout .settings-content {
+  min-width: 0;
+  max-width: none;
+  margin: 0;
+}
+
+.settings-title {
+  margin: 0 0 2px;
+  font-size: 18px;
+}
+
+.settings-back {
+  display: none;
+  align-self: flex-start;
+}
+
+.exam-date-form input {
+  width: auto;
+  max-width: 100%;
+}
+
+.exam-date-form .form-actions-row {
+  margin: 6px 0;
+}
+
+.exam-date-form .field-hint {
+  margin: 0;
+  color: var(--text-secondary);
+}
+
+.release-build {
+  border-top: 1px solid var(--border);
+}
+
+.release-build summary {
+  min-height: 44px;
+  padding: 11px 0;
+  color: var(--accent-text);
+  cursor: pointer;
+}
+
+.release-build ul {
+  margin: 0 0 12px;
+  padding-left: 20px;
+}
+
+@media (max-width: 740px) {
+  .settings-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .settings-layout:not([data-open]) .settings-content,
+  .settings-layout[data-open] .settings-menu {
+    display: none;
+  }
+
+  .settings-back {
+    display: inline-flex;
+  }
 }

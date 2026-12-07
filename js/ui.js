@@ -22,7 +22,9 @@
         escapeHtml(subj) + '</span>';
     }
     var DRAFTS_SESSION_KEY = 'ssc_entry_drafts_v1';
-
+    var SETTINGS_DRAFTS_SESSION_KEY = 'ssc_settings_drafts_v1';
+    var LAST_JSON_EXPORT_KEY = 'ssc_last_json_export_v1';
+    var SETTINGS_DRAFT_FIELDS = ['intervalDraft', 'reminderDraft', 'examDateDraft', 'clientIdDraft'];
     function loadSessionDrafts() {
       var map = Object.create(null);
       try {
@@ -49,6 +51,33 @@
       } catch (e) {}
     }
 
+    function loadSettingsDrafts() {
+      try {
+        var saved = JSON.parse(window.sessionStorage.getItem(SETTINGS_DRAFTS_SESSION_KEY));
+        return saved && typeof saved === 'object' ? saved : {};
+      } catch (error) {
+        return {};
+      }
+    }
+
+    function setSettingsDraft(field, value) {
+      state[field] = value;
+      try {
+        var drafts = {};
+        SETTINGS_DRAFT_FIELDS.forEach(function (name) {
+          if (state[name] !== null) drafts[name] = state[name];
+        });
+        if (Object.keys(drafts).length > 0) {
+          window.sessionStorage.setItem(SETTINGS_DRAFTS_SESSION_KEY, JSON.stringify(drafts));
+        } else {
+          window.sessionStorage.removeItem(SETTINGS_DRAFTS_SESSION_KEY);
+        }
+      } catch (error) {
+        // The current tab still retains its drafts when session storage is unavailable.
+      }
+    }
+
+    var settingsDrafts = loadSettingsDrafts();
     var state = {
       activeView: 'timeline',
       selectedDate: DateUtils.getTodayISO(),
@@ -60,6 +89,19 @@
       searchSubject: '__ALL__',
       searchDateISO: '',
       searchLimit: 50,
+      searchPinned: false,
+      statsPeriod: 'all',
+      settingsPage: 'study',
+      intervalDraft: settingsDrafts.intervalDraft && Array.isArray(settingsDrafts.intervalDraft.values)
+        ? settingsDrafts.intervalDraft : null,
+      reminderDraft: settingsDrafts.reminderDraft && Array.isArray(settingsDrafts.reminderDraft.times)
+        ? settingsDrafts.reminderDraft : null,
+      examDateDraft: typeof settingsDrafts.examDateDraft === 'string' ? settingsDrafts.examDateDraft : null,
+      clientIdDraft: typeof settingsDrafts.clientIdDraft === 'string' ? settingsDrafts.clientIdDraft : null,
+      reviewQueue: [],
+      reviewTotal: 0,
+      reviewDisplayedKey: null,
+      reviewActionKey: null,
       overdueLimit: 30,
       overdueExpanded: false,
       entryDrafts: loadSessionDrafts(),
@@ -80,6 +122,10 @@
       storageErrorBanner: document.getElementById('storage-error-banner'),
       storageErrorText: document.getElementById('storage-error-text'),
       btnHeaderSync: document.getElementById('btn-header-sync'),
+      gdriveConflict: document.getElementById('gdrive-conflict'),
+      gdriveConflictChoice: document.getElementById('gdrive-conflict-choice'),
+      gdriveConflictPreview: document.getElementById('gdrive-conflict-preview'),
+      btnGDriveKeepBackup: document.getElementById('btn-gdrive-keep-backup'),
       syncStatusStrip: document.getElementById('sync-status-strip'),
       btnStripSync: document.getElementById('btn-strip-sync'),
       btnJumpToday: document.getElementById('btn-jump-today'),
@@ -109,6 +155,8 @@
       revisionsDueCount: document.getElementById('revisions-due-count'),
       revisionsDueMeta: document.getElementById('revisions-due-meta'),
       revisionsDueContainer: document.getElementById('revisions-due-container'),
+      btnStartReview: document.getElementById('btn-start-review'),
+      examCountdown: document.getElementById('exam-countdown'),
       overdueSection: document.getElementById('overdue-section'),
       overdueCount: document.getElementById('overdue-count'),
       btnToggleOverdue: document.getElementById('btn-toggle-overdue'),
@@ -127,16 +175,30 @@
       btnClearSearchDate: document.getElementById('btn-clear-search-date'),
       searchResultsCount: document.getElementById('search-results-count'),
       searchResultsContainer: document.getElementById('search-results-container'),
+      btnSearchPinned: document.getElementById('btn-search-pinned'),
 
       // Stats
       statsContainer: document.getElementById('stats-container'),
+      statsPeriodButtons: document.querySelectorAll('[data-stats-period]'),
 
       // Settings
+      settingsLayout: document.getElementById('settings-layout'),
+      settingsButtons: document.querySelectorAll('[data-settings-page]'),
+      btnAllSettings: document.getElementById('btn-all-settings'),
+      settingsStudySummary: document.getElementById('settings-study-summary'),
+      settingsRemindersSummary: document.getElementById('settings-reminders-summary'),
+      settingsBackupSummary: document.getElementById('settings-backup-summary'),
+      settingsVersionSummary: document.getElementById('settings-version-summary'),
+      examDateForm: document.getElementById('exam-date-form'),
+      inputExamDate: document.getElementById('input-exam-date'),
+      btnClearExamDate: document.getElementById('btn-clear-exam-date'),
+      releaseHistory: document.getElementById('release-history'),
       intervalsForm: document.getElementById('intervals-form'),
       intervalsInputsGrid: document.getElementById('intervals-inputs-grid'),
       btnAddInterval: document.getElementById('btn-add-interval'),
       chkApplyExistingPending: document.getElementById('chk-apply-existing-pending'),
       btnResetIntervals: document.getElementById('btn-reset-intervals'),
+      btnDiscardIntervalDraft: document.getElementById('btn-discard-interval-draft'),
       settingsSubjectsList: document.getElementById('settings-subjects-list'),
       inputNewSubject: document.getElementById('input-new-subject'),
       btnAddSubject: document.getElementById('btn-add-subject'),
@@ -146,10 +208,18 @@
       notifTimesList: document.getElementById('notif-times-list'),
       btnAddNotifTime: document.getElementById('btn-add-notif-time'),
       btnTestNotif: document.getElementById('btn-test-notif'),
+      btnDiscardReminderDraft: document.getElementById('btn-discard-reminder-draft'),
       notifPermissionStatus: document.getElementById('notif-permission-status'),
       gdriveStatusBadge: document.getElementById('gdrive-status-badge'),
       gdriveAccountEmail: document.getElementById('gdrive-account-email'),
       gdriveStatusMeta: document.getElementById('gdrive-status-meta'),
+      gdriveActivity: document.getElementById('gdrive-activity'),
+      gdriveLastBackup: document.getElementById('gdrive-last-backup'),
+      gdriveLastSync: document.getElementById('gdrive-last-sync'),
+      gdriveDevices: document.getElementById('gdrive-devices'),
+      gdriveDevicesNote: document.getElementById('gdrive-devices-note'),
+      gdriveDeviceList: document.getElementById('gdrive-device-list'),
+      lastJsonExport: document.getElementById('backup-last-json-export'),
       inputGDriveClientId: document.getElementById('input-gdrive-client-id'),
       btnSaveGDriveClientId: document.getElementById('btn-save-gdrive-client-id'),
       btnGDriveConnect: document.getElementById('btn-gdrive-connect'),
@@ -189,6 +259,12 @@
       detailModalBody: document.getElementById('detail-modal-body'),
       btnDetailDelete: document.getElementById('btn-detail-delete'),
       btnDetailEdit: document.getElementById('btn-detail-edit'),
+      btnDetailPin: document.getElementById('btn-detail-pin'),
+
+      modalReview: document.getElementById('modal-review'),
+      reviewContent: document.getElementById('review-content'),
+      btnReviewSkip: document.getElementById('btn-review-skip'),
+      btnReviewComplete: document.getElementById('btn-review-complete'),
 
       modalCalendar: document.getElementById('modal-calendar'),
       calendarMonthTitle: document.getElementById('calendar-month-title'),
@@ -260,17 +336,14 @@
     function closeModal(modalEl) {
       modalEl.classList.add('hidden');
       syncUpdateSnackbarVisibility();
-      if (!isAnyModalOpen() && state.lastFocusedElement && typeof state.lastFocusedElement.focus === 'function') {
-        var toFocus = state.lastFocusedElement;
-        state.lastFocusedElement = null;
-        toFocus.focus();
-      }
+      if (!isAnyModalOpen()) restoreModalFocus();
     }
 
     function closeAllModals() {
       [
         els.modalEntry,
         els.modalDetail,
+        els.modalReview,
         els.modalCalendar,
         els.modalGotoDate,
         els.modalConfirm
@@ -278,9 +351,15 @@
         m.classList.add('hidden');
       });
       syncUpdateSnackbarVisibility();
+      restoreModalFocus();
+    }
+
+    function restoreModalFocus() {
       if (state.lastFocusedElement && typeof state.lastFocusedElement.focus === 'function') {
         var toFocus = state.lastFocusedElement;
         state.lastFocusedElement = null;
+        if (toFocus === els.btnStartReview && toFocus.offsetParent === null) toFocus = els.btnNextDay;
+        if (!toFocus.isConnected && state.activeView === 'search') toFocus = els.btnSearchPinned;
         toFocus.focus();
       }
     }
@@ -289,6 +368,7 @@
       return [
         els.modalEntry,
         els.modalDetail,
+        els.modalReview,
         els.modalCalendar,
         els.modalGotoDate,
         els.modalConfirm
@@ -304,6 +384,7 @@
     // ---------------- View Switching ----------------
     function switchView(viewName) {
       state.activeView = viewName;
+      if (viewName === 'settings') els.settingsLayout.removeAttribute('data-open');
       Object.keys(els.views).forEach(function (key) {
         els.views[key].classList.toggle('active', key === viewName);
       });
@@ -350,6 +431,7 @@
       if (!els.modalDetail.classList.contains('hidden') && state.detailEntryId) {
         renderDetailModal(state.detailEntryId);
       }
+      if (!els.modalReview.classList.contains('hidden')) renderFocusReview();
     }
 
     // ---------------- Timeline View ----------------
@@ -380,8 +462,29 @@
       setSelectedDate(next, deltaDays > 0 ? 'left' : 'right');
     }
 
+    function renderExamCountdown(todayISO) {
+      var examDate = store.getStudyPreferences().examDate;
+      var daysToExam = examDate ? DateUtils.diffDaysISO(todayISO, examDate) : -1;
+      els.examCountdown.classList.toggle('hidden', daysToExam < 0);
+      if (daysToExam >= 0) {
+        els.examCountdown.textContent = daysToExam === 0
+          ? 'Exam day is today'
+          : (daysToExam === 1 ? '1 day' : daysToExam + ' days') + ' until your exam';
+      }
+    }
+
+    var countdownTimer;
+    function refreshCountdownAtMidnight() {
+      window.clearTimeout(countdownTimer);
+      renderExamCountdown(DateUtils.getTodayISO());
+      var midnight = new Date();
+      midnight.setHours(24, 0, 0, 0);
+      countdownTimer = window.setTimeout(refreshCountdownAtMidnight, Math.max(100, midnight.getTime() - Date.now()));
+    }
+
     function renderTimeline() {
       var todayISO = DateUtils.getTodayISO();
+      renderExamCountdown(todayISO);
       var prevISO = DateUtils.addDaysISO(state.selectedDate, -1);
       var nextISO = DateUtils.addDaysISO(state.selectedDate, 1);
 
@@ -511,6 +614,7 @@
     function renderRevisionsDueSection() {
       var items = store.getRevisionsDueForDate(state.selectedDate);
       var pendingCount = items.filter(function (it) { return !it.revision.completed; }).length;
+      els.btnStartReview.classList.toggle('hidden', pendingCount === 0);
       var completedCount = items.length - pendingCount;
 
       els.revisionsDueCount.textContent = pendingCount + ' due';
@@ -570,6 +674,51 @@
     }
 
     // ---------------- Add / Edit Modal ----------------
+    function startFocusReview() {
+      state.reviewQueue = store.getRevisionsDueForDate(state.selectedDate)
+        .filter(function (item) { return !item.revision.completed; })
+        .map(function (item) {
+          return { id: item.entry.id, stage: item.revision.label, dueDate: item.revision.dueDate };
+        });
+      state.reviewTotal = state.reviewQueue.length;
+      if (state.reviewTotal === 0) return;
+      state.reviewActionKey = null;
+      renderFocusReview();
+      openModal(els.modalReview);
+    }
+
+    function renderFocusReview() {
+      var entry;
+      var revision;
+      while (state.reviewQueue.length > 0) {
+        var item = state.reviewQueue[0];
+        entry = store.getEntryById(item.id);
+        revision = entry && entry.revisions.find(function (candidate) {
+          return candidate.label === item.stage && candidate.dueDate === item.dueDate;
+        });
+        if (revision && revision.dueDate === item.dueDate && !revision.completed) break;
+        state.reviewQueue.shift();
+      }
+      var hasItem = state.reviewQueue.length > 0;
+      state.reviewDisplayedKey = hasItem ? JSON.stringify(state.reviewQueue[0]) : null;
+      els.btnReviewSkip.classList.toggle('hidden', !hasItem);
+      els.btnReviewComplete.classList.toggle('hidden', !hasItem);
+      if (!hasItem) {
+        els.reviewContent.textContent = 'Session finished.';
+        if (!els.modalReview.classList.contains('hidden')) {
+          els.modalReview.querySelector('.focus-review-actions [data-close-modal]').focus();
+        }
+        return;
+      }
+      var position = state.reviewTotal - state.reviewQueue.length + 1;
+      els.reviewContent.innerHTML =
+        '<p class="section-meta">Revision ' + position + ' of ' + state.reviewTotal + '</p>' +
+        '<h3 class="panel-title">' + escapeHtml(entry.topic) + '</h3>' +
+        '<div class="revision-badges">' + renderSubjectBadge(entry.subject) +
+        '<span class="rev-stage-badge">' + escapeHtml(revision.label) + '</span></div>' +
+        '<p class="section-meta">Due ' + escapeHtml(DateUtils.formatDisplayDate(revision.dueDate)) + '</p>';
+    }
+
     function populateTopicSuggestions(subject) {
       var topics = store.getTopicSuggestions(subject);
       els.topicSuggestionsList.innerHTML = topics
@@ -737,6 +886,9 @@
       }
       els.detailSubjectBadge.textContent = entry.subject;
       els.detailTopicTitle.textContent = entry.topic;
+      var pinned = store.getStudyPreferences().pins.includes(entry.id);
+      els.btnDetailPin.textContent = pinned ? 'Unpin topic' : 'Pin topic';
+      els.btnDetailPin.setAttribute('aria-pressed', String(pinned));
 
       var completedCount = entry.revisions.filter(function (r) { return r.completed; }).length;
 
@@ -912,13 +1064,20 @@
         subject: state.searchSubject,
         dateISO: state.searchDateISO
       });
+      if (state.searchPinned) {
+        var pins = new Set(store.getStudyPreferences().pins);
+        results = results.filter(function (entry) { return pins.has(entry.id); });
+      }
+      els.btnSearchPinned.setAttribute('aria-pressed', String(state.searchPinned));
+      els.btnSearchPinned.classList.toggle('active', state.searchPinned);
 
       els.searchResultsCount.textContent =
         results.length === 1 ? '1 topic found' : results.length + ' topics found';
 
       if (results.length === 0) {
-        els.searchResultsContainer.innerHTML =
-          '<div class="empty-box">No matching study entries found. Try another topic, subject, or date (DD-MM-YYYY).</div>';
+        els.searchResultsContainer.innerHTML = state.searchPinned
+          ? '<div class="empty-box">No pinned topics match. Pin a topic from its details or adjust your filters.</div>'
+          : '<div class="empty-box">No matching study entries found. Try another topic, subject, or date (DD-MM-YYYY).</div>';
         return;
       }
 
@@ -958,6 +1117,10 @@
 
     // ---------------- Statistics View ----------------
     function renderStats() {
+      if (state.statsPeriod === 'week') {
+        renderWeeklyReview();
+        return;
+      }
       var stats = store.getStats(DateUtils.getTodayISO());
       var html = '';
 
@@ -997,6 +1160,33 @@
       els.statsContainer.innerHTML = html;
     }
 
+    function renderWeeklyReview() {
+      var review = store.getWeeklyReview();
+      var range = DateUtils.formatDisplayDate(review.startDate);
+      if (review.startDate !== review.endDate) range += ' – ' + DateUtils.formatDisplayDate(review.endDate);
+      var html = '<div class="section-header"><h2 class="section-title">Weekly Review</h2>' +
+        '<span class="section-meta">' + escapeHtml(range) + '</span></div>';
+      html += '<div class="stats-grid weekly-stats">';
+      [
+        [review.topics, 'Topics studied'],
+        [review.questions, 'Questions studied'],
+        [review.completed, 'Revisions completed']
+      ].forEach(function (metric) {
+        html += '<div class="stat-card"><div class="stat-value">' + metric[0] +
+          '</div><div class="stat-label">' + metric[1] + '</div></div>';
+      });
+      html += '</div><h3 class="section-title weekly-subjects-heading">Progress by subject</h3>';
+      if (review.bySubject.length === 0) html += '<div class="empty-box">No study or revision activity this week yet.</div>';
+      review.bySubject.forEach(function (row) {
+        html += '<div class="subject-stat-card">' + renderSubjectBadge(row.subject) +
+          '<div class="subject-stat-metrics"><span><strong>' + row.topics +
+          '</strong> Topics</span><span><strong>' + row.questions +
+          '</strong> Questions</span><span><strong>' + row.completed +
+          '</strong> Revisions completed</span></div></div>';
+      });
+      els.statsContainer.innerHTML = html;
+    }
+
     // ---------------- Settings View ----------------
     function formatSyncTime(isoStr) {
       if (!isoStr) return 'Never';
@@ -1006,6 +1196,7 @@
         return d.toLocaleString(undefined, {
           day: '2-digit',
           month: 'short',
+          year: 'numeric',
           hour: '2-digit',
           minute: '2-digit'
         });
@@ -1014,12 +1205,63 @@
       }
     }
 
+    function renderBackupTime(element, iso, fallback) {
+      if (iso && Number.isFinite(Date.parse(iso))) {
+        var time = document.createElement('time');
+        time.dateTime = iso;
+        time.textContent = formatSyncTime(iso);
+        element.replaceChildren(time);
+      } else {
+        element.textContent = fallback;
+      }
+    }
+
+    function renderDriveDevices(status) {
+      els.gdriveDevices.hidden = !status.connected;
+      if (!status.connected) {
+        els.gdriveDeviceList.replaceChildren();
+        return;
+      }
+      var devices = status.devices;
+      if (status.backupDetailsStale) {
+        els.gdriveDevicesNote.textContent = devices
+          ? 'Showing backup details from ' + formatSyncTime(status.backupsCheckedAt) + '. The latest check was unavailable.'
+          : 'Backup details could not be refreshed. Try syncing again.';
+      } else {
+        els.gdriveDevicesNote.textContent = !devices
+          ? 'Sync to load devices.'
+          : (devices.length ? 'Last checked ' + formatSyncTime(status.backupsCheckedAt) : 'No device backups found.');
+      }
+      var labels = new Map();
+      (devices || []).forEach(function (device) {
+        labels.set(device.label, (labels.get(device.label) || 0) + 1);
+      });
+      var rows = document.createDocumentFragment();
+      (devices || []).slice().sort(function (a, b) {
+        return Number(b.current) - Number(a.current);
+      }).forEach(function (device) {
+        var row = document.createElement('li');
+        var name = document.createElement('span');
+        var label = device.label || 'Device';
+        var duplicate = labels.get(device.label) > 1;
+        if (!device.current && (!device.label || duplicate)) label += ' · ' + device.id.slice(-6);
+        name.textContent = device.current ? label + ' · This device' : label;
+        var detail = document.createElement('span');
+        detail.className = 'backup-device-detail';
+        renderBackupTime(detail, device.lastBackupAt, 'Backup time unavailable');
+        if (device.lastBackupAt) detail.prepend('Backed up ');
+        row.append(name, detail);
+        rows.append(row);
+      });
+      els.gdriveDeviceList.replaceChildren(rows);
+    }
+
     function renderGDriveStatus() {
       if (!gdriveSync || !els.gdriveStatusBadge) return;
       var st = gdriveSync.getStatus();
 
       if (els.inputGDriveClientId && document.activeElement !== els.inputGDriveClientId) {
-        els.inputGDriveClientId.value = st.clientId || '';
+        els.inputGDriveClientId.value = state.clientIdDraft === null ? st.clientId || '' : state.clientIdDraft;
       }
       var configDetails = document.getElementById('gdrive-client-config');
       if (configDetails && !st.hasClientId) {
@@ -1032,7 +1274,9 @@
         offline: { text: 'Offline', cls: 'sync-status-offline' },
         needs_auth: { text: 'Reconnect Needed', cls: 'sync-status-warn' },
         needs_config: { text: 'Setup Needed', cls: 'sync-status-warn' },
+        conflict: { text: 'Backup Conflict', cls: 'sync-status-warn' },
         error: { text: 'Sync Error', cls: 'sync-status-error' },
+        pending: { text: 'Sync Pending', cls: 'sync-status-warn' },
         idle: { text: 'Ready', cls: 'sync-status-synced' },
         disconnected: { text: 'Not Connected', cls: 'sync-status-disconnected' }
       };
@@ -1043,21 +1287,57 @@
       els.gdriveAccountEmail.textContent = st.email || '';
 
       var metaParts = [st.message];
-      if (st.connected && st.lastSyncedAt) {
-        metaParts.push('Last synced: ' + formatSyncTime(st.lastSyncedAt));
-      }
       if (st.connected && st.isDirty) {
         metaParts.push('Pending local changes');
       }
       els.gdriveStatusMeta.textContent = metaParts.join(' • ');
+      els.gdriveActivity.hidden = !st.connected;
+      renderBackupTime(els.gdriveLastBackup, st.latestBackupAt,
+        st.backupsCheckedAt ? (st.hasBackups ? 'Time unavailable' : 'No backup yet') : '—');
+      renderBackupTime(els.gdriveLastSync, st.lastSyncedAt, 'Never');
+      renderDriveDevices(st);
 
       els.btnGDriveConnect.textContent = st.connected ? 'Reconnect Google' : 'Connect Google Drive';
       els.btnGDriveConnect.classList.toggle('hidden', st.connected && st.status !== 'needs_auth' && st.status !== 'error');
+      els.btnGDriveConnect.disabled = st.isSyncing;
       els.btnGDriveSyncNow.classList.toggle('hidden', !st.connected);
       els.btnGDriveSyncNow.disabled = st.isSyncing;
       els.btnGDriveDisconnect.classList.toggle('hidden', !st.connected);
+      els.btnGDriveDisconnect.disabled = st.isSyncing;
+      els.btnSaveGDriveClientId.disabled = st.isSyncing;
 
+      renderReplacementChoices(st);
       renderHeaderSyncPill(st);
+    }
+
+    function renderReplacementChoices(st) {
+      var choices = st.replacementChoices;
+      var select = els.gdriveConflictChoice;
+      els.gdriveConflict.hidden = !choices.length;
+      if (!choices.length) {
+        select.replaceChildren();
+        return;
+      }
+      var selectedKey = select.value;
+      var signature = JSON.stringify(choices);
+      if (select.dataset.choices !== signature || !select.options.length) {
+        select.replaceChildren(new Option('Select a backup', ''));
+        var driveIndex = 0;
+        choices.forEach(function (choice) {
+          var source = choice.local ? 'This device' : 'Drive backup ' + (++driveIndex);
+          select.add(new Option(source + ' · ' + choice.count + (choice.count === 1 ? ' topic' : ' topics'), choice.key));
+        });
+        select.dataset.choices = signature;
+        if (choices.some(function (choice) { return choice.key === selectedKey; })) select.value = selectedKey;
+      }
+      var selected = choices.find(function (choice) { return choice.key === select.value; });
+      var details = [];
+      if (selected) {
+        if (selected.date) details.push('Restored ' + formatSyncTime(selected.date));
+        if (selected.topics.length) details.push('Includes ' + selected.topics.join(', '));
+      }
+      els.gdriveConflictPreview.textContent = details.join(' · ');
+      els.btnGDriveKeepBackup.disabled = !selected || st.isSyncing;
     }
 
     function renderHeaderSyncPill(st) {
@@ -1075,6 +1355,7 @@
         pending: 'Pending',
         offline: 'Offline',
         needs_auth: 'Reconnect',
+        conflict: 'Backup Conflict',
         error: 'Sync Error',
         idle: 'Drive'
       };
@@ -1131,7 +1412,8 @@
 
     function renderNotificationSettings() {
       if (!els.chkNotifEnabled || !els.notifTimesList) return;
-      var cfg = store.getNotificationSettings();
+      var cfg = state.reminderDraft || store.getNotificationSettings();
+      els.btnDiscardReminderDraft.classList.toggle('hidden', !state.reminderDraft);
       els.chkNotifEnabled.checked = cfg.enabled;
       renderNotifTimesInputs(cfg.times);
       if (els.notifPermissionStatus) {
@@ -1159,7 +1441,7 @@
             '<div class="interval-field">' +
             '<label for="interval-input-' + idx + '">' + escapeHtml(iv.label || ('R' + (idx + 1))) + '</label>' +
             '<input type="number" min="1" max="3650" inputmode="numeric" id="interval-input-' + idx +
-            '" data-interval-index="' + idx + '" value="' + iv.days + '" required />' +
+            '" data-interval-index="' + idx + '" value="' + escapeHtml(iv.days) + '" required />' +
             '<span class="interval-unit">d</span>' +
             removeBtn +
             '</div>'
@@ -1172,14 +1454,61 @@
     }
 
     function renderSettings() {
-      renderIntervalsInputs(store.getIntervals());
+      renderIntervalsInputs(state.intervalDraft ? state.intervalDraft.values : store.getIntervals());
+      els.chkApplyExistingPending.checked = Boolean(state.intervalDraft && state.intervalDraft.applyExisting);
+      els.btnDiscardIntervalDraft.classList.toggle('hidden', !state.intervalDraft);
       renderSettingsSubjects();
       renderNotificationSettings();
       renderGDriveStatus();
+      try {
+        renderBackupTime(els.lastJsonExport, window.localStorage.getItem(LAST_JSON_EXPORT_KEY), 'Never');
+      } catch (e) {}
+      renderSettingsSummaries();
+      showSettingsPage(state.settingsPage);
+      els.inputExamDate.min = DateUtils.getTodayISO();
+      renderExamDateSetting();
       if (els.btnRestoreRecovery) {
         els.btnRestoreRecovery.classList.toggle('hidden', !store.hasRecoverySnapshot());
       }
       renderAppInfo();
+    }
+
+    function renderExamDateSetting() {
+      var date = store.getStudyPreferences().examDate;
+      var value = state.examDateDraft === null ? date : state.examDateDraft;
+      if (els.inputExamDate.value !== value) els.inputExamDate.value = value;
+      els.btnClearExamDate.classList.toggle('hidden', !date);
+    }
+
+    function renderSettingsSummaries() {
+      var stages = store.getIntervals().length;
+      var subjects = store.getSubjects().length;
+      var reminders = store.getNotificationSettings();
+      var drive = gdriveSync && gdriveSync.getStatus();
+      els.settingsStudySummary.textContent = stages + ' revision ' + (stages === 1 ? 'stage' : 'stages') +
+        ' · ' + subjects + (subjects === 1 ? ' subject' : ' subjects');
+      els.settingsRemindersSummary.textContent = reminders.enabled
+        ? reminders.times.length + (reminders.times.length === 1 ? ' reminder time' : ' reminder times')
+        : 'Daily reminders off';
+      els.settingsBackupSummary.textContent = drive && drive.connected ? 'Google Drive connected' : 'Google Drive not connected';
+    }
+
+    function showSettingsPage(page) {
+      state.settingsPage = page;
+      els.settingsButtons.forEach(function (button) {
+        var active = button.dataset.settingsPage === page;
+        document.getElementById(button.getAttribute('aria-controls')).hidden = !active;
+        if (active) button.setAttribute('aria-current', 'true');
+        else button.removeAttribute('aria-current');
+      });
+    }
+
+    function openSettingsPage(page) {
+      showSettingsPage(page);
+      els.settingsLayout.setAttribute('data-open', '');
+      var heading = document.getElementById('settings-' + page + '-title');
+      heading.focus();
+      window.scrollTo(0, 0);
     }
 
     function renderAppInfo() {
@@ -1190,19 +1519,159 @@
       if (els.appUpdatedText) {
         els.appUpdatedText.textContent = info.updatedAt ? formatSyncTime(info.updatedAt) : '—';
       }
+      els.settingsVersionSummary.textContent = 'v' + info.version + ' · Build ' + info.build;
+      if (els.releaseHistory.childElementCount > 0) return;
+
+      var releases = window.SSC_RELEASES || [];
+      var groups = new Map();
+      releases.forEach(function (release) {
+        if (!groups.has(release.version)) groups.set(release.version, []);
+        groups.get(release.version).push(release);
+      });
+      groups.forEach(function (builds, version) {
+        var section = document.createElement('section');
+        section.className = 'panel-card release-version';
+        var heading = document.createElement('h3');
+        heading.className = 'panel-title';
+        heading.textContent = 'Version ' + version;
+        section.appendChild(heading);
+        builds.forEach(function (release) {
+          var build = document.createElement('details');
+          build.className = 'release-build';
+          build.open = release.build === info.build && release.version === info.version;
+          var summary = document.createElement('summary');
+          summary.textContent = 'Build ' + release.build + (build.open ? ' · Installed' : '');
+          build.appendChild(summary);
+          var list = document.createElement('ul');
+          release.changes.forEach(function (change) {
+            var item = document.createElement('li');
+            item.textContent = change;
+            list.appendChild(item);
+          });
+          build.appendChild(list);
+          section.appendChild(build);
+        });
+        els.releaseHistory.appendChild(section);
+      });
     }
 
     // ---------------- Confirmation Modal ----------------
-    function openConfirmModal(title, message, okLabel, onConfirm) {
+    function openConfirmModal(title, message, okLabel, onConfirm, primaryAction) {
       els.confirmTitle.textContent = title;
       els.confirmMessage.textContent = message;
       els.btnConfirmOk.textContent = okLabel || 'Confirm';
+      els.btnConfirmOk.classList.toggle('btn-primary', Boolean(primaryAction));
+      els.btnConfirmOk.classList.toggle('btn-danger', !primaryAction);
       state.confirmAction = onConfirm;
       openModal(els.modalConfirm);
     }
 
     // ---------------- Event Binding ----------------
     function bindEvents() {
+      els.settingsButtons.forEach(function (button) {
+        button.addEventListener('click', function () { openSettingsPage(button.dataset.settingsPage); });
+      });
+      els.btnAllSettings.addEventListener('click', function () {
+        els.settingsLayout.removeAttribute('data-open');
+        els.settingsLayout.querySelector('[aria-current="true"]').focus();
+        window.scrollTo(0, 0);
+      });
+
+      els.examDateForm.addEventListener('submit', function (event) {
+        event.preventDefault();
+        var date = els.inputExamDate.value;
+        if (!DateUtils.parseISO(date) || DateUtils.compareISO(date, DateUtils.getTodayISO()) < 0) {
+          showToast('Choose an exam date that is today or later.');
+          els.inputExamDate.focus();
+          return;
+        }
+        store.updateStudyPreferences({ examDate: date }).then(function () {
+          if (state.examDateDraft === date) setSettingsDraft('examDateDraft', null);
+          renderExamDateSetting();
+          showToast('Exam countdown saved');
+        }).catch(function () { showToast('Unable to save the exam date on this device'); });
+      });
+      els.inputExamDate.addEventListener('input', function () {
+        setSettingsDraft('examDateDraft', els.inputExamDate.value);
+      });
+      els.btnClearExamDate.addEventListener('click', function () {
+        var draft = state.examDateDraft;
+        store.updateStudyPreferences({ examDate: '' }).then(function () {
+          if (state.examDateDraft === draft) setSettingsDraft('examDateDraft', null);
+          renderExamDateSetting();
+          els.inputExamDate.focus();
+        }).catch(function () { showToast('Unable to remove the exam date on this device'); });
+      });
+
+      els.statsPeriodButtons.forEach(function (button) {
+        button.addEventListener('click', function () {
+          state.statsPeriod = button.dataset.statsPeriod;
+          els.statsPeriodButtons.forEach(function (item) {
+            item.classList.toggle('active', item === button);
+            item.setAttribute('aria-pressed', String(item === button));
+          });
+          renderStats();
+        });
+      });
+      els.btnStartReview.addEventListener('click', startFocusReview);
+      [els.btnReviewSkip, els.btnReviewComplete].forEach(function (button) {
+        button.addEventListener('pointerdown', function () {
+          state.reviewActionKey = state.reviewDisplayedKey;
+        });
+        button.addEventListener('keydown', function (event) {
+          if (event.key === 'Enter' || event.key === ' ') {
+            if (event.repeat) {
+              event.preventDefault();
+              return;
+            }
+            state.reviewActionKey = state.reviewDisplayedKey;
+          }
+        });
+        button.addEventListener('pointercancel', function () {
+          state.reviewActionKey = null;
+        });
+      });
+
+      function currentReviewAction() {
+        var armedKey = state.reviewActionKey;
+        state.reviewActionKey = null;
+        return (!armedKey || armedKey === state.reviewDisplayedKey) && state.reviewQueue[0];
+      }
+
+      els.btnReviewSkip.addEventListener('click', function () {
+        if (!currentReviewAction()) return;
+        state.reviewQueue.shift();
+        renderFocusReview();
+      });
+      els.btnReviewComplete.addEventListener('click', function () {
+        var item = currentReviewAction();
+        if (!item) return;
+        var entry = store.getEntryById(item.id);
+        var revisionIndex = entry ? entry.revisions.findIndex(function (revision) {
+          return revision.label === item.stage && revision.dueDate === item.dueDate && !revision.completed;
+        }) : -1;
+        if (revisionIndex !== -1) {
+          store.toggleRevision(item.id, revisionIndex, true);
+          return;
+        }
+        renderFocusReview();
+      });
+      els.btnDetailPin.addEventListener('click', function () {
+        var id = state.detailEntryId;
+        if (!store.getEntryById(id)) return;
+        var pins = new Set(store.getStudyPreferences().pins);
+        if (pins.has(id)) pins.delete(id);
+        else pins.add(id);
+        store.updateStudyPreferences({ pins: Array.from(pins) }).then(function () {
+          if (state.detailEntryId === id) renderDetailModal(id);
+        }).catch(function () { showToast('Unable to save the pin on this device'); });
+      });
+      els.btnSearchPinned.addEventListener('click', function () {
+        state.searchPinned = !state.searchPinned;
+        state.searchLimit = 50;
+        renderSearch();
+      });
+
       // Bottom Nav
       els.navItems.forEach(function (btn) {
         btn.addEventListener('click', function () {
@@ -1552,13 +2021,71 @@
       });
 
       // Settings Controls
+      function saveIntervalsWithPreview(values) {
+        var applyExisting = els.chkApplyExistingPending.checked;
+        function save() {
+          store.updateIntervals(values, applyExisting);
+          setSettingsDraft('intervalDraft', null);
+          els.chkApplyExistingPending.checked = false;
+          els.btnDiscardIntervalDraft.classList.add('hidden');
+          renderIntervalsInputs(store.getIntervals());
+          renderSettingsSummaries();
+          showToast('Revision schedule saved');
+        }
+        try {
+          if (!applyExisting) {
+            save();
+            return;
+          }
+          var preview = store.previewIntervalChanges(values);
+          var changes = [];
+          if (preview.moved) changes.push(preview.moved + ' moved');
+          if (preview.added) changes.push(preview.added + ' added');
+          if (preview.removed) changes.push(preview.removed + ' removed');
+          openConfirmModal(
+            'Update existing pending revisions',
+            changes.length ? 'Pending revisions: ' + changes.join(', ') + '. Completed revisions keep their dates.'
+              : 'No existing pending revisions will change.',
+            'Apply schedule',
+            function () {
+              var latest = store.previewIntervalChanges(values);
+              if (latest.moved !== preview.moved || latest.added !== preview.added ||
+                  latest.removed !== preview.removed) {
+                saveIntervalsWithPreview(values);
+                return;
+              }
+              save();
+            },
+            true
+          );
+        } catch (err) {
+          showToast(err.message);
+        }
+      }
+
       function readDraftIntervals() {
         var inputs = els.intervalsInputsGrid.querySelectorAll('input[data-interval-index]');
         return Array.prototype.map.call(inputs, function (inp, idx) {
-          var v = parseInt(inp.value, 10);
-          return { label: 'R' + (idx + 1), days: isNaN(v) ? (idx + 1) : v };
+          return { label: 'R' + (idx + 1), days: inp.value };
         });
       }
+
+      function rememberIntervalDraft() {
+        setSettingsDraft('intervalDraft', {
+          values: readDraftIntervals(),
+          applyExisting: els.chkApplyExistingPending.checked
+        });
+        els.btnDiscardIntervalDraft.classList.remove('hidden');
+      }
+
+      els.intervalsForm.addEventListener('input', rememberIntervalDraft);
+      els.btnDiscardIntervalDraft.addEventListener('click', function () {
+        setSettingsDraft('intervalDraft', null);
+        els.chkApplyExistingPending.checked = false;
+        renderIntervalsInputs(store.getIntervals());
+        els.btnDiscardIntervalDraft.classList.add('hidden');
+        els.intervalsInputsGrid.querySelector('input').focus();
+      });
 
       if (els.btnAddInterval) {
         els.btnAddInterval.addEventListener('click', function () {
@@ -1567,11 +2094,12 @@
             showToast('Maximum 20 revision intervals allowed');
             return;
           }
-          var lastDays = draft.length > 0 ? draft[draft.length - 1].days : 0;
+          var lastDays = draft.length > 0 ? Number(draft[draft.length - 1].days) : 0;
           var nextDays = lastDays < 30 ? Math.max(lastDays + 1, lastDays * 2) : Math.min(3650, lastDays + 30);
           if (nextDays <= lastDays) nextDays = Math.min(3650, lastDays + 1);
           draft.push({ label: 'R' + (draft.length + 1), days: nextDays });
           renderIntervalsInputs(draft);
+          rememberIntervalDraft();
         });
       }
 
@@ -1587,6 +2115,7 @@
         draft.splice(idx, 1);
         draft = draft.map(function (it, i) { return { label: 'R' + (i + 1), days: it.days }; });
         renderIntervalsInputs(draft);
+        rememberIntervalDraft();
       });
 
       els.intervalsForm.addEventListener('submit', function (e) {
@@ -1595,21 +2124,14 @@
         var values = Array.prototype.map.call(inputs, function (inp) {
           return parseInt(inp.value, 10);
         });
-        var applyExisting = els.chkApplyExistingPending.checked;
-        try {
-          store.updateIntervals(values, applyExisting);
-          showToast('Revision intervals saved (' + values.length + ' stages)');
-          renderSettings();
-        } catch (err) {
-          showToast(err.message);
-        }
+        saveIntervalsWithPreview(values);
       });
 
       els.btnResetIntervals.addEventListener('click', function () {
-        var applyExisting = els.chkApplyExistingPending.checked;
-        store.resetIntervalsToDefault(applyExisting);
-        renderSettings();
-        showToast('Intervals reset to default (1, 3, 7, 15, 30, 60, 120)');
+        renderIntervalsInputs(store.DEFAULT_INTERVALS);
+        rememberIntervalDraft();
+        els.intervalsInputsGrid.querySelector('input').focus();
+        showToast('Default intervals loaded. Save intervals to apply them.');
       });
 
       if (els.settingsSubjectsList) {
@@ -1672,9 +2194,21 @@
         if (!els.notifTimesList) return ['09:00'];
         var inputs = els.notifTimesList.querySelectorAll('input[data-notif-time-index]');
         return Array.prototype.map.call(inputs, function (inp) {
-          return inp.value || '09:00';
+          return inp.value;
         });
       }
+
+      function rememberReminderDraft() {
+        setSettingsDraft('reminderDraft', { enabled: els.chkNotifEnabled.checked, times: readDraftNotifTimes() });
+        els.btnDiscardReminderDraft.classList.remove('hidden');
+      }
+
+      els.notificationsForm.addEventListener('input', rememberReminderDraft);
+      els.btnDiscardReminderDraft.addEventListener('click', function () {
+        setSettingsDraft('reminderDraft', null);
+        renderNotificationSettings();
+        els.chkNotifEnabled.focus();
+      });
 
       if (els.btnAddNotifTime) {
         els.btnAddNotifTime.addEventListener('click', function () {
@@ -1687,6 +2221,7 @@
           var next = presets.find(function (p) { return times.indexOf(p) === -1; }) || '12:00';
           times.push(next);
           renderNotifTimesInputs(times);
+          rememberReminderDraft();
         });
       }
 
@@ -1702,6 +2237,7 @@
           }
           times.splice(idx, 1);
           renderNotifTimesInputs(times);
+          rememberReminderDraft();
         });
       }
 
@@ -1710,11 +2246,13 @@
           e.preventDefault();
           var enabled = Boolean(els.chkNotifEnabled.checked);
           var times = readDraftNotifTimes();
+          var submittedDraft = state.reminderDraft;
 
           if (enabled && notifier) {
             if (!notifier.isSupported()) {
               showToast('Notifications are not supported in this browser');
               els.chkNotifEnabled.checked = false;
+              rememberReminderDraft();
               return;
             }
             notifier
@@ -1722,6 +2260,7 @@
               .then(function (perm) {
                 var allowed = perm === 'granted';
                 var saved = store.updateNotificationSettings({ enabled: allowed, times: times });
+                if (state.reminderDraft === submittedDraft) setSettingsDraft('reminderDraft', null);
                 renderNotificationSettings();
                 if (allowed) {
                   showToast('Daily reminders saved (' + saved.times.join(', ') + ')');
@@ -1735,6 +2274,7 @@
               });
           } else {
             store.updateNotificationSettings({ enabled: false, times: times });
+            setSettingsDraft('reminderDraft', null);
             renderNotificationSettings();
             showToast('Daily reminders disabled');
           }
@@ -1759,8 +2299,12 @@
       }
 
       if (gdriveSync) {
+        els.inputGDriveClientId.addEventListener('input', function () {
+          setSettingsDraft('clientIdDraft', els.inputGDriveClientId.value);
+        });
         if (els.btnSaveGDriveClientId) {
           els.btnSaveGDriveClientId.addEventListener('click', function () {
+            setSettingsDraft('clientIdDraft', null);
             gdriveSync.setClientId(els.inputGDriveClientId.value);
             renderGDriveStatus();
             showToast('Google OAuth Client ID saved');
@@ -1772,6 +2316,7 @@
             if (!gdriveSync.getStatus().hasClientId) {
               var typed = els.inputGDriveClientId ? els.inputGDriveClientId.value.trim() : '';
               if (typed) {
+                setSettingsDraft('clientIdDraft', null);
                 gdriveSync.setClientId(typed);
               } else {
                 showToast('Please enter your Google OAuth Client ID first');
@@ -1785,6 +2330,8 @@
                   showToast('Connected & synced with Google Drive');
                 } else if (res && res.status === 'pending') {
                   showToast('Connected — newer local edits pending sync');
+                } else if (res && res.status === 'conflict') {
+                  showToast('Choose a backup to keep');
                 } else if (res && res.skipped) {
                   showToast('Sync already in progress');
                 } else if (res && res.offline) {
@@ -1806,6 +2353,8 @@
                   showToast('Synced with Google Drive');
                 } else if (res && res.status === 'pending') {
                   showToast('Uploaded — newer local edits pending sync');
+                } else if (res && res.status === 'conflict') {
+                  showToast('Choose a backup to keep');
                 } else if (res && res.skipped) {
                   showToast('Sync already in progress');
                 } else if (res && res.offline) {
@@ -1817,6 +2366,29 @@
               });
           });
         }
+
+        els.gdriveConflictChoice.addEventListener('change', function () {
+          renderReplacementChoices(gdriveSync.getStatus());
+        });
+        els.btnGDriveKeepBackup.addEventListener('click', function () {
+          var key = els.gdriveConflictChoice.value;
+          if (!key) return;
+          openConfirmModal(
+            'Keep this backup?',
+            'This study log will replace the competing backups after sync. A recovery copy of your current study log will be saved on this device.',
+            'Keep Backup',
+            function () {
+              gdriveSync.resolveConflict(key).then(function (res) {
+                if (res.status === 'synced') showToast('Backup selected and synced');
+                if (res.status === 'pending') showToast('Backup selected — newer local edits pending sync');
+                if (res.status === 'conflict') showToast('Backups changed. Review the available choices.');
+                if (res.skipped) showToast('Sync already in progress');
+              }).catch(function (err) {
+                showToast((err && err.message) || 'Could not sync the selected backup');
+              });
+            }
+          );
+        });
 
         if (els.btnGDriveDisconnect) {
           els.btnGDriveDisconnect.addEventListener('click', function () {
@@ -1837,17 +2409,20 @@
           renderHeaderSyncPill(st);
           if (state.activeView === 'settings') {
             renderGDriveStatus();
+            renderSettingsSummaries();
           }
         });
 
         if (els.btnHeaderSync) {
           els.btnHeaderSync.addEventListener('click', function () {
             switchView('settings');
+            openSettingsPage('backup');
           });
         }
         if (els.btnStripSync) {
           els.btnStripSync.addEventListener('click', function () {
             switchView('settings');
+            openSettingsPage('backup');
           });
         }
         renderHeaderSyncPill(gdriveSync.getStatus());
@@ -1875,6 +2450,9 @@
         a.click();
         document.body.removeChild(a);
         URL.revokeObjectURL(url);
+        var exportedAt = new Date().toISOString();
+        try { window.localStorage.setItem(LAST_JSON_EXPORT_KEY, exportedAt); } catch (e) {}
+        renderBackupTime(els.lastJsonExport, exportedAt, 'Never');
         showToast('Backup exported');
       });
 
@@ -1894,19 +2472,20 @@
           try {
             var preview = store.validateBackup(content);
             var currentCount = store.getEntries().length;
+            var restoresPreferences = Boolean(preview.payload.meta && preview.payload.meta.studyPreferences);
             var msg = 'Replace ' + currentCount + ' current topic(s) with ' +
               preview.summary.activeCount + ' topic(s) from "' + file.name +
-              '"? A recovery snapshot of your current data will be kept.';
+              '"? This replaces the study log on devices connected to the same Drive backup after sync.' +
+              (restoresPreferences ? ' Pinned topics and the exam date will also be restored on this device.' : '') +
+              ' A recovery snapshot will be kept.';
             openConfirmModal(
               'Restore JSON Backup',
               msg,
               'Restore Backup',
               function () {
-                var commitFn = typeof store.importDataAsync === 'function'
-                  ? store.importDataAsync(content)
-                  : Promise.resolve(store.importData(content));
-                commitFn
+                store.importDataAsync(content)
                   .then(function () {
+                    if (restoresPreferences) setSettingsDraft('examDateDraft', null);
                     renderActiveView();
                     showToast('Backup restored (' + preview.summary.activeCount + ' topics)');
                   })
@@ -1926,16 +2505,17 @@
         els.btnRestoreRecovery.addEventListener('click', function () {
           openConfirmModal(
             'Restore Previous Snapshot',
-            'Revert to the recovery snapshot saved before your last import or Clear All?',
+            'Replace the current study log with the snapshot saved before your last import or Clear All? This change will also apply to devices connected to the same Drive backup after sync.',
             'Restore Snapshot',
             function () {
-              try {
-                store.restoreRecoverySnapshot();
+              var previousDate = store.getStudyPreferences().examDate;
+              store.restoreRecoverySnapshotAsync().then(function () {
+                if (store.getStudyPreferences().examDate !== previousDate) setSettingsDraft('examDateDraft', null);
                 renderActiveView();
                 showToast('Previous snapshot restored');
-              } catch (err) {
+              }).catch(function (err) {
                 showToast(err.message || 'Could not restore snapshot');
-              }
+              });
             }
           );
         });
@@ -1996,6 +2576,8 @@
           if (gdriveSync) {
             renderGDriveStatus();
           }
+          renderSettingsSummaries();
+          renderExamDateSetting();
           if (els.btnRestoreRecovery) {
             els.btnRestoreRecovery.classList.toggle('hidden', !store.hasRecoverySnapshot());
           }
@@ -2008,6 +2590,11 @@
     function init() {
       bindEvents();
       switchView('timeline');
+      refreshCountdownAtMidnight();
+      window.addEventListener('focus', refreshCountdownAtMidnight);
+      document.addEventListener('visibilitychange', function () {
+        if (document.visibilityState === 'visible') refreshCountdownAtMidnight();
+      });
     }
 
     return {

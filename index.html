@@ -13,6 +13,7 @@
   <link rel="apple-touch-icon" href="icons/icon-192.png" />
   <link rel="stylesheet" href="css/styles.css" />
   <script defer src="js/version.js"></script>
+  <script defer src="js/release-notes.js"></script>
   <script defer src="js/date-utils.js"></script>
   <script defer src="js/idb-storage.js"></script>
   <script defer src="js/store.js"></script>
@@ -94,6 +95,7 @@
             </svg>
           </button>
         </div>
+        <div class="exam-countdown hidden" id="exam-countdown"></div>
         <div class="date-today-row">
           <button type="button" class="pill-btn date-today-pill hidden" id="btn-jump-today" title="Jump to Today">Jump to Today</button>
         </div>
@@ -131,7 +133,10 @@
                 <h2 class="section-title" id="heading-revisions-due">Revisions Due</h2>
                 <span class="section-count section-count-accent" id="revisions-due-count">0 due</span>
               </div>
-              <span class="section-meta" id="revisions-due-meta"></span>
+              <div class="review-heading-actions">
+                <span class="section-meta" id="revisions-due-meta"></span>
+                <button type="button" class="btn btn-secondary btn-sm hidden" id="btn-start-review">Start Review</button>
+              </div>
             </div>
             <div id="revisions-due-container"></div>
           </section>
@@ -156,7 +161,7 @@
             <button type="button" class="clear-inline-btn hidden" id="btn-clear-search-query" aria-label="Clear search">&times;</button>
           </div>
 
-          <div class="filter-row">
+          <div class="filter-row search-filter-row">
             <div class="chip-group" id="search-subject-chips" role="group" aria-label="Filter by subject">
               <button type="button" class="chip active" data-subject="All">All</button>
               <button type="button" class="chip" data-subject="Maths">Maths</button>
@@ -164,6 +169,7 @@
               <button type="button" class="chip" data-subject="English">English</button>
               <button type="button" class="chip" data-subject="GK">GK</button>
             </div>
+            <button type="button" class="chip" id="btn-search-pinned" aria-pressed="false">Pinned</button>
           </div>
 
           <div class="search-date-row">
@@ -181,144 +187,204 @@
 
       <!-- VIEW 3: STATISTICS -->
       <section class="view" id="view-stats" aria-label="Study Statistics">
+        <div class="stats-period" role="group" aria-label="Statistics period">
+          <button type="button" class="chip active" data-stats-period="all" aria-pressed="true">All time</button>
+          <button type="button" class="chip" data-stats-period="week" aria-pressed="false">This week</button>
+        </div>
         <div id="stats-container"></div>
       </section>
 
       <!-- VIEW 4: SETTINGS -->
       <section class="view" id="view-settings" aria-label="Settings">
-        <div class="settings-stack">
-          <div class="panel-card">
-            <h2 class="panel-title">Revision Intervals</h2>
-            <p class="panel-desc">
-              Configure how many days after the Original Study Date each revision stage is scheduled. Add or remove stages as needed.
-            </p>
-            <form id="intervals-form" class="intervals-form">
-              <div class="intervals-grid" id="intervals-inputs-grid"></div>
-              <div class="form-actions-row">
-                <button type="button" class="btn btn-secondary btn-sm" id="btn-add-interval">+ Add Interval</button>
+        <div class="settings-layout" id="settings-layout">
+          <nav class="settings-menu" aria-label="Settings categories">
+            <button type="button" data-settings-page="study" aria-controls="settings-study"><strong>Study setup</strong><span id="settings-study-summary"></span></button>
+            <button type="button" data-settings-page="reminders" aria-controls="settings-reminders"><strong>Reminders</strong><span id="settings-reminders-summary"></span></button>
+            <button type="button" data-settings-page="backup" aria-controls="settings-backup"><strong>Backup &amp; recovery</strong><span id="settings-backup-summary"></span></button>
+            <button type="button" data-settings-page="about" aria-controls="settings-about"><strong>What’s New &amp; About</strong><span id="settings-version-summary"></span></button>
+          </nav>
+          <div class="settings-stack settings-content">
+            <button type="button" id="btn-all-settings" class="btn btn-secondary btn-sm settings-back">← All settings</button>
+            <section class="settings-page" id="settings-study" aria-labelledby="settings-study-title">
+              <h2 class="settings-title" id="settings-study-title" tabindex="-1">Study setup</h2>
+              <div class="panel-card">
+                <h3 class="panel-title">Revision schedule</h3>
+                <p class="panel-desc">
+                  Configure how many days after the Original Study Date each revision stage is scheduled. Add or remove stages as needed.
+                </p>
+                <form id="intervals-form" class="intervals-form">
+                  <div class="intervals-grid" id="intervals-inputs-grid"></div>
+                  <div class="form-actions-row">
+                    <button type="button" class="btn btn-secondary btn-sm" id="btn-add-interval">+ Add Interval</button>
+                  </div>
+                  <label class="checkbox-row">
+                    <input type="checkbox" id="chk-apply-existing-pending" />
+                    <span>Also update existing pending revisions</span>
+                  </label>
+                  <div class="form-actions-row">
+                    <button type="button" class="btn btn-secondary" id="btn-reset-intervals">Reset Defaults</button>
+                    <button type="button" class="btn btn-secondary hidden" id="btn-discard-interval-draft">Discard changes</button>
+                    <button type="submit" class="btn btn-primary">Save Intervals</button>
+                  </div>
+                </form>
               </div>
-              <label class="checkbox-row">
-                <input type="checkbox" id="chk-apply-existing-pending" checked />
-                <span>Recalculate pending revisions for existing topics</span>
-              </label>
-              <div class="form-actions-row">
-                <button type="button" class="btn btn-secondary" id="btn-reset-intervals">Reset Defaults</button>
-                <button type="submit" class="btn btn-primary">Save Intervals</button>
+
+              <div class="panel-card">
+                <h3 class="panel-title">Subjects</h3>
+                <p class="panel-desc">
+                  Customize the subjects shown when logging study entries and filtering search.
+                </p>
+                <div class="subject-tag-list" id="settings-subjects-list"></div>
+                <div class="subject-add-row">
+                  <input
+                    type="text"
+                    id="input-new-subject"
+                    class="input-control input-compact"
+                    placeholder="Add subject (e.g. Science, Polity)..."
+                    maxlength="32"
+                    autocomplete="off"
+                  />
+                  <button type="button" class="btn btn-secondary btn-sm" id="btn-add-subject">Add</button>
+                  <button type="button" class="btn btn-secondary btn-sm" id="btn-reset-subjects">Defaults</button>
+                </div>
               </div>
-            </form>
-          </div>
 
-          <div class="panel-card">
-            <h2 class="panel-title">Subjects</h2>
-            <p class="panel-desc">
-              Customize the subjects shown when logging study entries and filtering search.
-            </p>
-            <div class="subject-tag-list" id="settings-subjects-list"></div>
-            <div class="subject-add-row">
-              <input
-                type="text"
-                id="input-new-subject"
-                class="input-control input-compact"
-                placeholder="Add subject (e.g. Science, Polity)..."
-                maxlength="32"
-                autocomplete="off"
-              />
-              <button type="button" class="btn btn-secondary btn-sm" id="btn-add-subject">Add</button>
-              <button type="button" class="btn btn-secondary btn-sm" id="btn-reset-subjects">Defaults</button>
-            </div>
-          </div>
-
-          <div class="panel-card">
-            <h2 class="panel-title">Daily Reminders</h2>
-            <p class="panel-desc">
-              Fires a notification while the app or browser tab is open when revisions are due today. Add multiple reminder times if needed.
-            </p>
-            <form id="notifications-form" class="intervals-form">
-              <label class="checkbox-row">
-                <input type="checkbox" id="chk-notif-enabled" />
-                <span>Enable daily revision reminders</span>
-              </label>
-              <div class="reminder-times-list" id="notif-times-list"></div>
-              <div class="reminder-row">
-                <button type="button" class="btn btn-secondary btn-sm" id="btn-add-notif-time">+ Add Time</button>
-                <button type="submit" class="btn btn-primary btn-sm">Save</button>
-                <button type="button" class="btn btn-secondary btn-sm" id="btn-test-notif">Test</button>
+              <div class="panel-card">
+                <h3 class="panel-title">Exam countdown</h3>
+                <p class="panel-desc">Show the exam date on your Timeline. This does not change revision due dates.</p>
+                <form id="exam-date-form" class="exam-date-form">
+                  <label class="field-label" for="input-exam-date">Exam date</label>
+                  <div class="form-actions-row">
+                    <input type="date" class="input-control" id="input-exam-date" required />
+                    <button type="submit" class="btn btn-primary">Save exam date</button>
+                    <button type="button" class="btn btn-secondary hidden" id="btn-clear-exam-date">Remove countdown</button>
+                  </div>
+                  <p class="field-hint">Saved on this device.</p>
+                </form>
               </div>
-              <div class="gdrive-status-meta" id="notif-permission-status"></div>
-            </form>
-          </div>
-
-          <div class="panel-card">
-            <h2 class="panel-title">Google Drive Backup</h2>
-            <p class="panel-desc">
-              Automatically back up and sync your study log to your personal Google Drive app folder whenever you open the app or make changes.
-            </p>
-            <div class="gdrive-status-box" id="gdrive-status-box">
-              <div class="gdrive-status-row">
-                <span class="sync-status-badge sync-status-disconnected" id="gdrive-status-badge">Not Connected</span>
-                <span class="gdrive-account-email" id="gdrive-account-email"></span>
+            </section>
+            <section class="settings-page" id="settings-reminders" aria-labelledby="settings-reminders-title" hidden>
+              <h2 class="settings-title" id="settings-reminders-title" tabindex="-1">Reminders</h2>
+              <div class="panel-card">
+                <h3 class="panel-title">Daily reminders</h3>
+                <p class="panel-desc">
+                  Fires a notification while the app or browser tab is open when revisions are due today. Add multiple reminder times if needed.
+                </p>
+                <form id="notifications-form" class="intervals-form">
+                  <label class="checkbox-row">
+                    <input type="checkbox" id="chk-notif-enabled" />
+                    <span>Enable daily revision reminders</span>
+                  </label>
+                  <div class="reminder-times-list" id="notif-times-list"></div>
+                  <div class="reminder-row">
+                    <button type="button" class="btn btn-secondary btn-sm" id="btn-add-notif-time">+ Add Time</button>
+                    <button type="submit" class="btn btn-primary btn-sm">Save</button>
+                    <button type="button" class="btn btn-secondary btn-sm" id="btn-test-notif">Test</button>
+                    <button type="button" class="btn btn-secondary btn-sm hidden" id="btn-discard-reminder-draft">Discard changes</button>
+                  </div>
+                  <div class="gdrive-status-meta" id="notif-permission-status"></div>
+                </form>
               </div>
-              <div class="gdrive-status-meta" id="gdrive-status-meta">Connect your Google account to enable cloud backup.</div>
-            </div>
 
-            <details class="gdrive-client-config" id="gdrive-client-config">
-              <summary class="field-label gdrive-advanced-summary">Custom OAuth Client ID (Optional)</summary>
-              <div class="gdrive-client-row">
-                <input
-                  type="text"
-                  id="input-gdrive-client-id"
-                  class="input-control input-compact"
-                  placeholder="1234567890-abc...apps.googleusercontent.com"
-                  autocomplete="off"
-                />
-                <button type="button" class="btn btn-secondary btn-sm" id="btn-save-gdrive-client-id">Save</button>
+            </section>
+            <section class="settings-page" id="settings-backup" aria-labelledby="settings-backup-title" hidden>
+              <h2 class="settings-title" id="settings-backup-title" tabindex="-1">Backup &amp; recovery</h2>
+              <div class="panel-card">
+                <h3 class="panel-title">Google Drive backup</h3>
+                <p class="panel-desc">
+                  Automatically back up and sync your study log to your personal Google Drive app folder whenever you open the app or make changes.
+              </p>
+                <div class="gdrive-status-box" id="gdrive-status-box">
+                  <div class="gdrive-status-row">
+                    <span class="sync-status-badge sync-status-disconnected" id="gdrive-status-badge">Not Connected</span>
+                    <span class="gdrive-account-email" id="gdrive-account-email"></span>
+                  </div>
+                  <div class="gdrive-status-meta" id="gdrive-status-meta" role="status">Connect Google Drive to see backup activity and devices.</div>
+                  <dl class="backup-activity" id="gdrive-activity" hidden>
+                    <div><dt>Latest Drive backup</dt><dd id="gdrive-last-backup">—</dd></div>
+                    <div><dt>Last sync on this device</dt><dd id="gdrive-last-sync">—</dd></div>
+                  </dl>
+                </div>
+                <div class="gdrive-status-box gdrive-conflict" id="gdrive-conflict" hidden>
+                  <h4 class="panel-title">Choose a backup to keep</h4>
+                  <p class="panel-desc">More than one device replaced its study log before syncing. Automatic sync is paused.</p>
+                  <label class="field-label" for="gdrive-conflict-choice">Study log</label>
+                  <select class="input-control" id="gdrive-conflict-choice" aria-describedby="gdrive-conflict-preview"></select>
+                  <p class="panel-desc" id="gdrive-conflict-preview"></p>
+                  <button type="button" class="btn btn-secondary" id="btn-gdrive-keep-backup" disabled>Keep selected backup</button>
+                </div>
+
+                <details class="gdrive-client-config" id="gdrive-client-config">
+                  <summary class="field-label gdrive-advanced-summary">Custom OAuth Client ID (Optional)</summary>
+                  <div class="gdrive-client-row">
+                    <input
+                      type="text"
+                      id="input-gdrive-client-id"
+                      class="input-control input-compact"
+                      placeholder="1234567890-abc...apps.googleusercontent.com"
+                      autocomplete="off"
+                    />
+                    <button type="button" class="btn btn-secondary btn-sm" id="btn-save-gdrive-client-id">Save</button>
+                  </div>
+                </details>
+
+                <div class="backup-actions">
+                  <button type="button" class="btn btn-primary" id="btn-gdrive-connect">Connect Google Drive</button>
+                  <button type="button" class="btn btn-secondary hidden" id="btn-gdrive-sync-now">Sync Now</button>
+                  <button type="button" class="btn btn-danger-outline hidden" id="btn-gdrive-disconnect">Disconnect</button>
+                </div>
+                <section class="backup-devices" id="gdrive-devices" aria-labelledby="gdrive-devices-title" hidden>
+                  <h4 class="panel-title" id="gdrive-devices-title">Devices with backups</h4>
+                  <p class="gdrive-status-meta" id="gdrive-devices-note"></p>
+                  <ul class="backup-device-list" id="gdrive-device-list"></ul>
+                </section>
               </div>
-            </details>
 
-            <div class="backup-actions">
-              <button type="button" class="btn btn-primary" id="btn-gdrive-connect">Connect Google Drive</button>
-              <button type="button" class="btn btn-secondary hidden" id="btn-gdrive-sync-now">Sync Now</button>
-              <button type="button" class="btn btn-danger-outline hidden" id="btn-gdrive-disconnect">Disconnect</button>
-            </div>
-          </div>
-
-          <div class="panel-card">
-            <h2 class="panel-title">Local Backup &amp; Restore</h2>
-            <p class="panel-desc">
-              Your study records are stored offline on this device. Export a JSON backup anytime for safekeeping.
-            </p>
-            <div class="backup-actions">
-              <button type="button" class="btn btn-secondary" id="btn-export-data">Export JSON Backup</button>
-              <button type="button" class="btn btn-secondary" id="btn-import-data">Import JSON Backup</button>
-              <input type="file" id="input-import-data" accept=".json,application/json" hidden />
-              <button type="button" class="btn btn-secondary hidden" id="btn-restore-recovery">Restore Previous Snapshot</button>
-            </div>
-          </div>
-
-          <div class="panel-card panel-danger">
-            <h2 class="panel-title">Reset Data</h2>
-            <p class="panel-desc">
-              Permanently remove all study entries and reset revision intervals to defaults.
-            </p>
-            <button type="button" class="btn btn-danger-outline" id="btn-clear-all-data">Clear All Study Data</button>
-          </div>
-
-          <div class="panel-card">
-            <h2 class="panel-title">App Info &amp; Build</h2>
-            <div class="app-info-grid">
-              <div class="app-info-row">
-                <span class="app-info-label">Version</span>
-                <span class="app-info-value" id="app-version-text">1.2.0</span>
+              <div class="panel-card">
+                <h3 class="panel-title">Local backups</h3>
+                <p class="panel-desc">
+                  Your study records are stored offline on this device. Export a JSON backup anytime for safekeeping.
+                </p>
+                <dl class="backup-activity backup-local-activity">
+                  <div><dt>Last JSON export</dt><dd id="backup-last-json-export">Never</dd></div>
+                </dl>
+                <div class="backup-actions">
+                  <button type="button" class="btn btn-secondary" id="btn-export-data">Export JSON Backup</button>
+                  <button type="button" class="btn btn-secondary" id="btn-import-data">Import JSON Backup</button>
+                  <input type="file" id="input-import-data" accept=".json,application/json" hidden />
+                  <button type="button" class="btn btn-secondary hidden" id="btn-restore-recovery">Restore Previous Snapshot</button>
+                </div>
               </div>
-              <div class="app-info-row">
-                <span class="app-info-label">Build</span>
-                <span class="app-info-value" id="app-build-text">#1</span>
+
+              <details class="panel-card panel-danger">
+                <summary class="panel-title">Reset data</summary>
+                <p class="panel-desc">
+                  Permanently remove all study entries and reset revision intervals to defaults.
+                </p>
+                <button type="button" class="btn btn-danger-outline" id="btn-clear-all-data">Clear All Study Data</button>
+              </details>
+            </section>
+            <section class="settings-page" id="settings-about" aria-labelledby="settings-about-title" hidden>
+              <h2 class="settings-title" id="settings-about-title" tabindex="-1">What’s New &amp; About</h2>
+              <div class="panel-card">
+                <h3 class="panel-title">Installed version</h3>
+                <div class="app-info-grid">
+                  <div class="app-info-row">
+                    <span class="app-info-label">Version</span>
+                    <span class="app-info-value" id="app-version-text">—</span>
+                  </div>
+                  <div class="app-info-row">
+                    <span class="app-info-label">Build</span>
+                    <span class="app-info-value" id="app-build-text">—</span>
+                  </div>
+                  <div class="app-info-row">
+                    <span class="app-info-label">Last Updated</span>
+                    <span class="app-info-value" id="app-updated-text">—</span>
+                  </div>
+                </div>
               </div>
-              <div class="app-info-row">
-                <span class="app-info-label">Last Updated</span>
-                <span class="app-info-value" id="app-updated-text">—</span>
-              </div>
-            </div>
+              <div class="release-history" id="release-history"></div>
+            </section>
           </div>
         </div>
       </section>
@@ -430,6 +496,7 @@
             <input
               type="date"
               id="entry-date-input"
+              max="9999-12-31"
               class="input-control"
               required
             />
@@ -465,7 +532,23 @@
       <div class="modal-body" id="detail-modal-body"></div>
       <div class="modal-footer modal-footer-between">
         <button type="button" class="btn btn-danger-outline" id="btn-detail-delete">Delete</button>
+        <button type="button" class="btn btn-secondary" id="btn-detail-pin" aria-pressed="false">Pin topic</button>
         <button type="button" class="btn btn-secondary" id="btn-detail-edit">Edit Entry</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-backdrop hidden" id="modal-review" role="dialog" aria-modal="true" aria-labelledby="review-title">
+    <div class="modal-sheet">
+      <div class="modal-header">
+        <h2 class="modal-title" id="review-title">Focus session</h2>
+        <button type="button" class="icon-btn" data-close-modal="modal-review" aria-label="Close">&times;</button>
+      </div>
+      <div class="modal-body focus-review-content" id="review-content" aria-live="polite"></div>
+      <div class="modal-footer focus-review-actions">
+        <button type="button" class="btn btn-secondary" data-close-modal="modal-review">Exit</button>
+        <button type="button" class="btn btn-secondary" id="btn-review-skip">Skip for now</button>
+        <button type="button" class="btn btn-primary" id="btn-review-complete">Complete</button>
       </div>
     </div>
   </div>

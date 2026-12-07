@@ -11,7 +11,7 @@ Deploy the root folder directly to any static HTTPS host:
 3. Configure **OAuth consent screen** (External, add `https://www.googleapis.com/auth/drive.appdata` scope, add your Google account as a Test User while in Testing mode).
 4. Create **Credentials → OAuth client ID → Web application**:
    - **Authorized JavaScript origins**: add your live `https://...` URL (and `http://localhost:8080` for local testing).
-5. Paste the Client ID into **Settings → Google Drive Backup → Google OAuth Client ID** (or set `DEFAULT_CLIENT_ID` in `js/sync-gdrive.js`).
+5. Paste the Client ID into **Settings → Backup & recovery → Custom OAuth Client ID** (or configure the `GOOGLE_CLIENT_ID` secret for the GitHub Pages workflow).
 
 ## 3. Windows Application
 - **Fastest (PWA):** Open your hosted `https://...` URL in **Microsoft Edge** or **Chrome** → **Install SSC Smart Revision Tracker**. Gives a Start Menu shortcut, standalone window, offline support, and working Google Sign-In.

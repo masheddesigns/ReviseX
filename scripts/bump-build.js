@@ -1,38 +1,26 @@
 const fs = require('fs');
 const path = require('path');
+const vm = require('vm');
+const { nextBuildNumber } = require('./generate-release-notes');
 
 const root = path.resolve(__dirname, '..');
 const versionPath = path.join(root, 'js', 'version.js');
 const swPath = path.join(root, 'sw.js');
+const context = { window: {} };
+vm.runInNewContext(fs.readFileSync(versionPath, 'utf8'), context);
 
-const versionSrc = fs.readFileSync(versionPath, 'utf8');
-const buildMatch = versionSrc.match(/build:\s*(\d+)/);
-const versionMatch = versionSrc.match(/version:\s*'([^']+)'/);
-const currentBuild = buildMatch ? parseInt(buildMatch[1], 10) : 0;
-const nextBuild = currentBuild + 1;
-const versionStr = versionMatch ? versionMatch[1] : '1.2.0';
-const nowISO = new Date().toISOString();
+const current = context.window.SSC_APP_INFO;
+const info = {
+  version: current.version,
+  build: nextBuildNumber(),
+  updatedAt: new Date().toISOString()
+};
 
-const nextVersionSrc = `(function (global) {
-  'use strict';
+fs.writeFileSync(versionPath, 'window.SSC_APP_INFO = ' + JSON.stringify(info, null, 2) + ';\n');
+const serviceWorker = fs.readFileSync(swPath, 'utf8');
+fs.writeFileSync(swPath, serviceWorker.replace(
+  /var CACHE_NAME = CACHE_PREFIX \+ '[^']+';/,
+  `var CACHE_NAME = CACHE_PREFIX + 'b${info.build}';`
+));
 
-  global.SSC_APP_INFO = {
-    version: '${versionStr}',
-    build: ${nextBuild},
-    updatedAt: '${nowISO}'
-  };
-})(window);
-`;
-
-fs.writeFileSync(versionPath, nextVersionSrc, 'utf8');
-
-if (fs.existsSync(swPath)) {
-  let swSrc = fs.readFileSync(swPath, 'utf8');
-  swSrc = swSrc.replace(
-    /var CACHE_NAME = CACHE_PREFIX \+ '[^']+';/,
-    `var CACHE_NAME = CACHE_PREFIX + 'b${nextBuild}';`
-  );
-  fs.writeFileSync(swPath, swSrc, 'utf8');
-}
-
-console.log(`Bumped SSC Smart Revision Tracker to v${versionStr} (build ${nextBuild}) at ${nowISO}`);
+console.log(`Prepared SSC Smart Revision Tracker v${info.version} (build ${info.build})`);

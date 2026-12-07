@@ -1,0 +1,29 @@
+(function (global) {
+  'use strict';
+
+  global.SSC_RELEASES = [
+    {"version":"1.3.0","build":13,"changes":[
+      "Settings is grouped into Study setup, Reminders, Backup & recovery, and What’s New & About. What’s New shows changes by version and build.",
+      "Weekly Review in Stats shows topics studied, questions studied, and revision completions by subject.",
+      "Start a Focus Session from Revisions Due to work through one revision at a time. The current card stays protected when sync updates the queue.",
+      "Pin topics from their details and find them with the Pinned filter in Search.",
+      "Set an optional exam countdown in Study setup. It updates at midnight, and unsaved Settings edits survive navigation and refresh.",
+      "Preview schedule changes before applying them to pending revisions. Completed stages are preserved, and older backups no longer bring back retired stages.",
+      "Backup & recovery shows the latest Drive backup, the last sync on this device, the last JSON export, and devices with Drive backups.",
+      "JSON backups include pinned topics and the exam date. Import rejects duplicate revision stages and supports due dates that cross into year 10000.",
+      "Backup imports include edits saved in another tab in the recovery copy. Restored logs stay in place during sync, and competing restores prompt you to choose a backup.",
+      "Drive disconnects apply across browser tabs, temporary lookup failures keep the last known backup details, and unchanged backups skip repeat uploads."
+    ]},
+    {"version":"1.2.0","build":12,"changes":["Fixed the update prompt so Later works immediately after closing a dialog."]},
+    {"version":"1.2.0","build":11,"changes":["Kept the update prompt clear of dialogs and preserved unsaved study drafts across Refresh."]},
+    {"version":"1.2.0","build":10,"changes":["Improved mobile alignment, Settings spacing, touch targets, and Delete button contrast.","Separated completed revision status from its Undo action."]},
+    {"version":"1.2.0","build":9,"changes":["Updated the app’s caching behavior to pick up new web deployments sooner."]},
+    {"version":"1.2.0","build":8,"changes":["Improved Drive sync timing and waited for local records to load before starting automatic sync."]},
+    {"version":"1.2.0","build":7,"changes":["Added an update prompt when a new web build is available."]},
+    {"version":"1.2.0","build":6,"changes":["Improved Drive session reuse when reopening the app."]},
+    {"version":"1.2.0","build":5,"changes":["Added configurable revision stages, more subject colors, and multiple reminder times."]},
+    {"version":"1.2.0","build":4,"changes":["Enabled centrally configured Google Drive sign-in on the hosted app."]},
+    {"version":"1.2.0","build":3,"changes":["Fixed an unwanted sign-in redirect and moved custom Google sign-in setup into an expandable section."]},
+    {"version":"1.2.0","build":2,"changes":["Added app version and build information to Settings."]}
+  ];
+})(window);

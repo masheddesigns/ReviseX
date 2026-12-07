@@ -30,12 +30,12 @@
   }
 
   /**
-   * Validates and parses YYYY-MM-DD into { year, month, day } (month is 1-12).
+   * Parses calendar dates, including revision dates that roll into a five-digit year.
    * Returns null if invalid.
    */
   function parseISO(isoStr) {
     if (typeof isoStr !== 'string') return null;
-    var match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(isoStr.trim());
+    var match = /^(\d{4}|[1-9]\d{4})-(\d{2})-(\d{2})$/.exec(isoStr.trim());
     if (!match) return null;
     var year = parseInt(match[1], 10);
     var month = parseInt(match[2], 10);
@@ -57,7 +57,14 @@
    * Formats year, month (1-12), day (1-31) into YYYY-MM-DD.
    */
   function toISO(year, month, day) {
-    return year + '-' + pad2(month) + '-' + pad2(day);
+    return String(year).padStart(4, '0') + '-' + pad2(month) + '-' + pad2(day);
+  }
+
+  function compareISO(first, second) {
+    first = first.trim();
+    second = second.trim();
+    if (first.length !== second.length) return first.length - second.length;
+    return first === second ? 0 : (first < second ? -1 : 1);
   }
 
   /**
@@ -168,10 +175,10 @@
   function parseFlexibleDateInput(input) {
     if (typeof input !== 'string') return null;
     var trimmed = input.trim();
-    if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) {
+    if (/^\d{4,5}-\d{2}-\d{2}$/.test(trimmed)) {
       return parseISO(trimmed) ? trimmed : null;
     }
-    var dmy = /^(\d{1,2})[-/](\d{1,2})[-/](\d{4})$/.exec(trimmed);
+    var dmy = /^(\d{1,2})[-/](\d{1,2})[-/](\d{4}|[1-9]\d{4})$/.exec(trimmed);
     if (dmy) {
       var d = parseInt(dmy[1], 10);
       var m = parseInt(dmy[2], 10);
@@ -189,6 +196,7 @@
     pad2: pad2,
     getTodayISO: getTodayISO,
     parseISO: parseISO,
+    compareISO: compareISO,
     toISO: toISO,
     addDaysISO: addDaysISO,
     diffDaysISO: diffDaysISO,

@@ -23,6 +23,11 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Assemble build release notes
+        run: node scripts/generate-release-notes.js
 
       - name: Inject Google OAuth Client ID from encrypted secret
         env:

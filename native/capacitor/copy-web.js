@@ -1,5 +1,6 @@
 const fs = require('fs');
 const path = require('path');
+const { stageReleaseFiles } = require('../../scripts/generate-release-notes');
 
 const rootDir = path.resolve(__dirname, '..', '..');
 const outDir = path.resolve(__dirname, 'www');
@@ -22,4 +23,5 @@ for (const item of items) {
     fs.cpSync(src, dest, { recursive: true });
   }
 }
+stageReleaseFiles(outDir, { archiveAllowed: true });
 console.log('Copied web assets to', outDir);
