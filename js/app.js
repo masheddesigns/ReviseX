@@ -12,12 +12,14 @@
     var ui = global.SSCUIFactory.createUI(store, gdriveSync, notifier);
     ui.init();
 
-    if (typeof store.hydrateFromIDB === 'function') {
-      store.hydrateFromIDB();
-    }
+    var idbReady = typeof store.hydrateFromIDB === 'function'
+      ? store.hydrateFromIDB()
+      : Promise.resolve(false);
 
     if (gdriveSync) {
-      gdriveSync.startAutoSync();
+      idbReady.then(function () {
+        gdriveSync.startAutoSync();
+      });
     }
 
     if (notifier) {

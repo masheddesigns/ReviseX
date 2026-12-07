@@ -7,7 +7,7 @@
   var BACKUP_FILENAME = 'ssc-revision-backup.json';
   var DRIVE_SCOPE = 'https://www.googleapis.com/auth/drive.appdata';
   var PERIODIC_INTERVAL_MS = 5 * 60 * 1000;
-  var DEBOUNCE_PUSH_MS = 8000;
+  var DEBOUNCE_PUSH_MS = 3000;
   var VISIBILITY_MIN_GAP_MS = 60 * 1000;
 
   // Centralized Google OAuth Web Client ID for all users
@@ -511,8 +511,13 @@
       }
 
       document.addEventListener('visibilitychange', function () {
-        if (document.visibilityState === 'visible' && authState.connected && navigator.onLine) {
+        if (!authState.connected || !navigator.onLine) return;
+        if (document.visibilityState === 'visible') {
           if (Date.now() - lastAttemptAt > VISIBILITY_MIN_GAP_MS) {
+            syncNow(false).catch(function () {});
+          }
+        } else if (document.visibilityState === 'hidden') {
+          if (store.getSyncMeta().isDirty && accessToken && Date.now() < tokenExpiresAt - 60000) {
             syncNow(false).catch(function () {});
           }
         }
