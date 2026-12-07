@@ -34,11 +34,23 @@
       ui: ui
     };
 
+    function isEntryModalOpen() {
+      var modal = document.getElementById('modal-entry');
+      return Boolean(modal && !modal.classList.contains('hidden'));
+    }
+
     function showUpdateSnackbar() {
       var bar = document.getElementById('update-snackbar');
       var refreshBtn = document.getElementById('btn-refresh-app');
       var dismissBtn = document.getElementById('btn-dismiss-update');
       if (!bar) return;
+
+      // Defer showing snackbar while user is actively filling the entry form
+      if (isEntryModalOpen()) {
+        setTimeout(showUpdateSnackbar, 1500);
+        return;
+      }
+
       bar.classList.remove('hidden');
       if (refreshBtn && !refreshBtn.dataset.bound) {
         refreshBtn.dataset.bound = '1';
@@ -60,8 +72,11 @@
       (location.protocol === 'https:' || location.protocol === 'http:')
     ) {
       var lastUpdateCheck = 0;
+      var hadControllerAtBoot = Boolean(navigator.serviceWorker.controller);
+
       navigator.serviceWorker.addEventListener('message', function (event) {
-        if (event && event.data && event.data.type === 'SW_UPDATED') {
+        // Only show update prompt if an earlier SW was already controlling the page
+        if (hadControllerAtBoot && event && event.data && event.data.type === 'SW_UPDATED') {
           showUpdateSnackbar();
         }
       });

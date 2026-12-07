@@ -52,6 +52,8 @@
       storageErrorBanner: document.getElementById('storage-error-banner'),
       storageErrorText: document.getElementById('storage-error-text'),
       btnHeaderSync: document.getElementById('btn-header-sync'),
+      syncStatusStrip: document.getElementById('sync-status-strip'),
+      btnStripSync: document.getElementById('btn-strip-sync'),
       btnJumpToday: document.getElementById('btn-jump-today'),
       btnGoToDate: document.getElementById('btn-go-to-date'),
       btnOpenCalendar: document.getElementById('btn-open-calendar'),
@@ -509,8 +511,11 @@
         if (completed) {
           var doneDateStr = rev.completedDate ? DateUtils.formatDDMMYYYY(rev.completedDate) : 'Done';
           html += '<span class="rev-completion-note">Completed on ' + escapeHtml(doneDateStr) + '</span>';
+          html += '<div class="rev-actions-right">';
+          html += '<span class="rev-done-badge">&#10003; Completed</span>';
           html += '<button type="button" class="btn-complete completed" data-toggle-rev="' +
-            escapeHtml(entry.id) + '" data-rev-index="' + item.revisionIndex + '">&#10003; Completed</button>';
+            escapeHtml(entry.id) + '" data-rev-index="' + item.revisionIndex + '">Undo</button>';
+          html += '</div>';
         } else {
           html += '<span class="rev-completion-note">Interval: +' + rev.intervalDays + (rev.intervalDays === 1 ? ' day' : ' days') + '</span>';
           html += '<button type="button" class="btn-complete" data-toggle-rev="' +
@@ -1016,19 +1021,27 @@
       if (!els.btnHeaderSync) return;
       if (!st || !st.connected) {
         els.btnHeaderSync.classList.add('hidden');
+        if (els.syncStatusStrip) els.syncStatusStrip.classList.add('hidden');
         return;
       }
       els.btnHeaderSync.classList.remove('hidden');
+      if (els.syncStatusStrip) els.syncStatusStrip.classList.remove('hidden');
       var textMap = {
         synced: 'Synced',
         syncing: 'Syncing...',
+        pending: 'Pending',
         offline: 'Offline',
         needs_auth: 'Reconnect',
         error: 'Sync Error',
         idle: 'Drive'
       };
-      els.btnHeaderSync.textContent = textMap[st.status] || 'Drive';
+      var label = textMap[st.status] || 'Drive';
+      els.btnHeaderSync.textContent = label;
       els.btnHeaderSync.className = 'pill-btn sync-header-pill sync-pill-' + (st.status || 'idle');
+      if (els.btnStripSync) {
+        els.btnStripSync.textContent = label;
+        els.btnStripSync.className = 'pill-btn sync-strip-pill sync-pill-' + (st.status || 'idle');
+      }
     }
 
     function renderSettingsSubjects() {
@@ -1061,7 +1074,8 @@
             : '';
           return (
             '<div class="reminder-time-item">' +
-            '<input type="time" class="input-control input-compact" data-notif-time-index="' + idx + '" value="' + escapeHtml(t) + '" required />' +
+            '<input type="time" class="input-control input-compact" aria-label="Reminder time ' + (idx + 1) +
+            '" data-notif-time-index="' + idx + '" value="' + escapeHtml(t) + '" required />' +
             removeBtn +
             '</div>'
           );
@@ -1783,6 +1797,11 @@
 
         if (els.btnHeaderSync) {
           els.btnHeaderSync.addEventListener('click', function () {
+            switchView('settings');
+          });
+        }
+        if (els.btnStripSync) {
+          els.btnStripSync.addEventListener('click', function () {
             switchView('settings');
           });
         }

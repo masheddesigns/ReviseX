@@ -43,7 +43,6 @@
       <div class="header-actions" id="timeline-header-actions">
         <button type="button" class="btn btn-primary btn-sm desktop-add-btn" id="btn-desktop-add">+ Add Study</button>
         <button type="button" class="pill-btn sync-header-pill hidden" id="btn-header-sync" title="Google Drive Backup Status">Synced</button>
-        <button type="button" class="pill-btn hidden" id="btn-jump-today" title="Jump to Today">Today</button>
         <button type="button" class="icon-btn" id="btn-go-to-date" aria-label="Go To Date" title="Go To Date (Day / Month / Year)">
           <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <circle cx="12" cy="12" r="9" />
@@ -60,6 +59,10 @@
         </button>
       </div>
     </header>
+
+    <div class="sync-status-strip hidden" id="sync-status-strip">
+      <button type="button" class="pill-btn sync-strip-pill" id="btn-strip-sync" title="Google Drive Backup Status">Synced</button>
+    </div>
 
     <div class="storage-error-banner hidden" id="storage-error-banner" role="alert">
       <span id="storage-error-text">Unable to save locally. Export a JSON backup to prevent data loss.</span>
@@ -90,6 +93,9 @@
               <polyline points="9 18 15 12 9 6" />
             </svg>
           </button>
+        </div>
+        <div class="date-today-row">
+          <button type="button" class="pill-btn date-today-pill hidden" id="btn-jump-today" title="Jump to Today">Jump to Today</button>
         </div>
 
         <!-- Swipeable Timeline Container -->
