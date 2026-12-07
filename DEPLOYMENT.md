@@ -3,7 +3,7 @@
 ## 1. Host on HTTPS (Zero-Build Static Site)
 Deploy the root folder directly to any static HTTPS host:
 - **Cloudflare Pages** / **Netlify**: Connect repo or drag-and-drop this folder (build command: none, output directory: `/`).
-- **GitHub Pages**: Push to GitHub and enable Pages from the root branch. (`.nojekyll` is included so `.well-known/assetlinks.json` is served.)
+- **GitHub Pages** uses the repository’s GitHub Actions workflow. Select **GitHub Actions** as the Pages source. A push to `main` generates the build metadata and release notes, then deploys the site. The `.nojekyll` file is included for hosts that run Jekyll.
 
 ## 2. Link Google Drive Backup
 1. Go to [Google Cloud Console](https://console.cloud.google.com/) and create a project.

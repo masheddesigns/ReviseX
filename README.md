@@ -1,6 +1,17 @@
 # SSC Smart Revision Tracker
 
-An offline-first, zero-build personal study diary and spaced-revision scheduler built with vanilla HTML, CSS, and JavaScript—with IndexedDB persistence, cross-tab sync, optional Google Drive (`appDataFolder`) backup, and Windows / Android packaging support.
+An offline-first study tracker for SSC exam preparation. Log what you study, schedule spaced revisions, and see what needs attention by subject.
+
+[Open the app](https://masheddesigns.github.io/smart-revision-tracker/) · [Deployment and packaging](./DEPLOYMENT.md)
+
+## What’s new in v1.3.0 · Build 14
+
+- **Subject Details** shows due-today, overdue, and upcoming revisions alongside study days, questions logged, and revisions completed this week.
+- **Subject Focus Sessions** review up to five topics. Today’s revisions come first, followed by the oldest overdue, with one revision per topic.
+- **Topic records** can be searched, filtered by revision status, and sorted by study date, review priority, or title. Study dates distinguish repeated topic names.
+- **Backup and recovery** rebuild Subject Details from the restored study log. Replacing that log ends an open Focus Session, including across tabs.
+
+Open **Settings → What’s New & About** for the full version and build history.
 
 ---
 
@@ -21,7 +32,7 @@ An offline-first, zero-build personal study diary and spaced-revision scheduler 
   - Syncs on app open, on tab focus, periodically (every 5 minutes), after edits (debounced), and on reconnect, with causal `resetEpoch` and per-revision conflict merging.
   - **Backup & recovery** shows the latest Drive backup, this browser’s last sync, devices with backups, and the last JSON export. Competing restores prompt you to choose which study log to keep.
 - **Daily Reminders:** Optional in-app/browser notification reminders when revisions are due today (requires HTTPS or installed PWA while open).
-- **Responsive & Accessible:** Works from `320px` mobile viewports up to `1440px` desktop (2-column Timeline grid), with keyboard focus trapping in modals, `aria-live` announcements, and WCAG AA contrast.
+- **Responsive layouts and keyboard support** include a compact mobile view, a two-column desktop Timeline, focus management in dialogs, and status announcements.
 
 ---
 
@@ -55,7 +66,7 @@ See [DEPLOYMENT.md](./DEPLOYMENT.md) for full instructions on:
 
 ## Running Tests
 
-Open `tests/test.html` in a browser via your local server to run the unit tests for date math, revision scheduling, subjects, backup validation, recovery, and sync reconciliation.
+Open `tests/test.html` in a browser via your local server to run the unit tests for date math, revision scheduling, subject statistics and filters, backup validation, recovery, and sync reconciliation.
 
 ---
 

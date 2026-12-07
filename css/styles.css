@@ -919,10 +919,12 @@ button {
   align-items: center;
   justify-content: space-between;
   margin-bottom: 8px;
+  gap: 8px;
 }
 
 .subject-stat-metrics {
   display: flex;
+  flex-wrap: wrap;
   gap: 14px;
   font-size: 12px;
   color: var(--text-secondary);
@@ -930,6 +932,7 @@ button {
 }
 
 .progress-track {
+  display: block;
   height: 7px;
   border-radius: 999px;
   background: var(--bg-card);
@@ -937,10 +940,160 @@ button {
 }
 
 .progress-fill {
+  display: block;
   height: 100%;
   border-radius: 999px;
   background: var(--green);
   transition: width 0.25s ease;
+}
+
+.subject-stat-button {
+  width: 100%;
+  text-align: left;
+  font: inherit;
+  color: var(--text);
+  cursor: pointer;
+}
+
+.subject-stat-button:hover,
+.subject-record:hover {
+  border-color: var(--accent-text);
+}
+
+.subject-overview-summary {
+  display: block;
+  color: var(--text-secondary);
+  font-size: 0.85rem;
+}
+
+#subject-stats > .panel-card + .panel-card {
+  margin-top: 12px;
+}
+
+.subject-stats-back,
+#btn-subject-records-more {
+  margin: 8px 0;
+}
+
+#subject-stats-title {
+  width: fit-content;
+  max-width: 100%;
+  margin: 0 0 12px;
+  font-size: 1.35rem;
+  overflow-wrap: anywhere;
+}
+
+#subject-stats [hidden] {
+  display: none;
+}
+
+.subject-metric-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.subject-metric-grid .stat-card {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 480px) {
+  .subject-metric-grid .stat-card {
+    padding: 8px;
+  }
+}
+
+.subject-review-action {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  margin-top: 12px;
+}
+
+.subject-review-action .section-meta {
+  margin: 0;
+}
+
+.subject-record {
+  display: grid;
+  gap: 4px;
+  width: 100%;
+  min-height: 44px;
+  margin: 0 0 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg-input);
+  color: var(--text);
+  text-align: left;
+  font: inherit;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.subject-record-controls {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.subject-record-controls > div {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  margin: 0;
+}
+
+.subject-record-controls .field-label {
+  margin: 0;
+}
+
+.subject-record-controls .input-control {
+  min-width: 0;
+  min-height: 44px;
+}
+
+@media (max-width: 540px) {
+  .subject-record-controls {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .subject-record-controls > :first-child {
+    grid-column: 1 / -1;
+  }
+
+  .subject-record-controls select {
+    padding-inline: 8px;
+  }
+}
+
+.subject-record-heading {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 2px 12px;
+}
+
+.subject-record-title {
+  font-weight: 600;
+}
+
+.subject-record-date {
+  color: var(--text-secondary);
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.subject-record-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 12px;
+  color: var(--text-secondary);
+  font-size: 0.8rem;
 }
 
 /* Settings View */

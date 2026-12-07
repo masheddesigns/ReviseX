@@ -437,6 +437,93 @@
       assertEqual(week.completed, 1, 'Revision completed this week counts even if its topic was studied earlier');
       assertEqual(week.bySubject.find(function (row) { return row.subject === 'GK'; }).completed, 1,
         'Subject breakdown includes completion-only activity');
+      assertEqual(week.studyDays, 1, 'Weekly study days exclude revision-only dates');
+
+      var subjectStore = StoreFactory.createStore(createMemoryStorage());
+      subjectStore.updateIntervals([1, 3, 7], false);
+      var oldSubjectTopic = subjectStore.addEntry({ subject: 'Maths', topic: 'Algebra', questions: 10, studyDate: '2026-12-01' });
+      oldSubjectTopic.revisions[0].completed = true;
+      oldSubjectTopic.revisions[0].completedDate = '2026-12-08';
+      subjectStore.addEntry({ subject: 'Maths', topic: 'algebra', questions: 5, studyDate: '2026-12-08' });
+      subjectStore.addEntry({ subject: 'Maths', topic: 'Fractions', questions: 4, studyDate: '2026-12-07' });
+      subjectStore.addEntry({ subject: 'Maths', topic: 'Geometry', questions: 6, studyDate: '2026-12-08' });
+      subjectStore.addEntry({ subject: 'Maths', topic: 'Tomorrow', questions: 1, studyDate: '2026-12-09' });
+      subjectStore.addEntry({ subject: 'English', topic: 'Other subject', questions: 3, studyDate: '2026-12-08' });
+      var subjectDetail = subjectStore.getSubjectDetails('Maths', '2026-12-09');
+      assertEqual(subjectDetail.stats.dueTodayPending, 2, 'Subject workload counts only its own due-today revisions');
+      assertEqual(subjectDetail.stats.overduePending, 3, 'Subject workload excludes completed and future revisions from overdue');
+      assertEqual(subjectDetail.stats.upcomingPending, 9, 'Subject workload counts upcoming revisions separately');
+      assertEqual(subjectDetail.reviewItems.map(function (item) { return item.entry.topic; }).join(','), 'algebra,Geometry,Fractions',
+        'Subject Focus queues today first, then overdue, with one revision per named topic');
+      assertEqual(subjectDetail.records.find(function (record) { return record.entry.id === oldSubjectTopic.id; }).lastRevised, '2026-12-08',
+        'Topic records show the latest completed revision date');
+      assertEqual(subjectDetail.week.studyDays, 3, 'Subject weekly study days count each date once');
+      assertEqual(subjectDetail.week.questions, 16, 'Subject weekly questions exclude other subjects and earlier weeks');
+      assertEqual(subjectDetail.week.completed, 1, 'Subject weekly completions include older study entries');
+      assertEqual(subjectStore.getSubjectDetails('GK', '2026-12-09').records.length, 0, 'Configured subjects can have empty details');
+      oldSubjectTopic.revisions[0].completedDate = null;
+      oldSubjectTopic.revisions[0].completedAt = '2026-12-07T00:15:00.000Z';
+      function subjectBackupSummary(store) {
+        var detail = store.getSubjectDetails('Maths', '2026-12-09');
+        return JSON.stringify({
+          stats: detail.stats,
+          week: detail.week,
+          records: detail.records.map(function (record) {
+            return [record.entry.id, record.completed, record.lastRevised, record.nextDue];
+          }),
+          review: detail.reviewItems.map(function (item) { return [item.entry.id, item.revision.label]; })
+        });
+      }
+      assertEqual(subjectStore.getRevisionCompletionDate(oldSubjectTopic.revisions[0]), '2026-12-07',
+        'Legacy completions without a calendar date use their UTC date');
+      var importedSubject = StoreFactory.createStore(createMemoryStorage());
+      importedSubject.importData(subjectStore.exportData(), true);
+      assertEqual(subjectBackupSummary(importedSubject), subjectBackupSummary(subjectStore),
+        'JSON replacement rebuilds the same subject metrics, records, and review queue');
+      importedSubject.clearAllData();
+      importedSubject.restoreRecoverySnapshot();
+      assertEqual(subjectBackupSummary(importedSubject), subjectBackupSummary(subjectStore),
+        'Recovery snapshots restore the same subject metrics, records, and review queue');
+      var cloudSubject = StoreFactory.createStore(createMemoryStorage());
+      cloudSubject.mergeWithRemote(JSON.parse(subjectStore.exportSyncData()));
+      assertEqual(subjectBackupSummary(cloudSubject), subjectBackupSummary(subjectStore),
+        'Drive reconciliation rebuilds the same subject metrics, records, and review queue');
+      var paddedBackup = JSON.parse(subjectStore.exportData());
+      var paddedEntry = paddedBackup.data.entries.find(function (entry) { return entry.topic === 'Geometry'; });
+      paddedEntry.studyDate = ' 2026-12-08 ';
+      paddedEntry.revisions[0].dueDate = ' 2026-12-09 ';
+      importedSubject.importData(JSON.stringify(paddedBackup), true);
+      assertEqual(importedSubject.getEntryById(paddedEntry.id).studyDate, '2026-12-08',
+        'Imported study dates use the same format as the Timeline');
+      assertEqual(importedSubject.getRevisionsDueForDate('2026-12-09').some(function (item) {
+        return item.entry.id === paddedEntry.id;
+      }), true, 'A padded imported due date is visible in both the Timeline and Subject Details');
+      function browseSubject(detail, query, status, sort) {
+        return subjectStore.filterSubjectRecords(detail.records,
+          { query: query, status: status, sort: sort }, '2026-12-09').map(function (record) {
+          return record.entry.topic;
+        });
+      }
+      assertEqual(browseSubject(subjectDetail, '  ALGEBRA ', 'today', 'recent').join(','), 'algebra',
+        'Topic search combines with the status filter and ignores case and surrounding whitespace');
+      assertEqual(browseSubject(subjectDetail, '', 'overdue', 'priority').join(','), 'Algebra,Fractions',
+        'Overdue records sort by the oldest pending due date');
+      assertEqual(browseSubject(subjectDetail, '', 'upcoming', 'priority').slice(0, 2).join(','), 'Tomorrow,Fractions',
+        'An overdue topic can also match Upcoming and is sorted by its next future date');
+      assertEqual(browseSubject(subjectDetail, '', 'all', 'priority')[2], 'Algebra',
+        'Review priority puts today before the oldest overdue record');
+      assertEqual(browseSubject(subjectDetail, '', 'all', 'topic').join(','), 'algebra,Algebra,Fractions,Geometry,Tomorrow',
+        'Alphabetical sorting groups repeated names and shows the latest study date first');
+      assertEqual(browseSubject(subjectDetail, '', 'completed', 'priority').length, 0,
+        'The Completed filter excludes records with any pending stage');
+      assertEqual(subjectDetail.reviewItems[0].entry.topic, 'algebra',
+        'Changing list filters and sort order does not reorder the Focus Session');
+      var finishedTopic = subjectDetail.records.find(function (record) { return record.entry.topic === 'Tomorrow'; }).entry;
+      finishedTopic.revisions.forEach(function (revision, index) {
+        subjectStore.toggleRevision(finishedTopic.id, index, true);
+      });
+      assertEqual(browseSubject(subjectStore.getSubjectDetails('Maths', '2026-12-09'), '', 'completed', 'priority').join(','), 'Tomorrow',
+        'A topic matches Completed after every stage is finished');
 
       // A schedule preview preserves the current state and reports changes to pending revisions.
       var previewStore = StoreFactory.createStore(createMemoryStorage());

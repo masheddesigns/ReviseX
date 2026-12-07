@@ -2,6 +2,13 @@
   'use strict';
 
   global.SSC_RELEASES = [
+    {"version":"1.3.0","build":14,"changes":[
+      "Open a subject in Stats to see due, overdue, and upcoming revisions, this week’s activity, and topic records.",
+      "Start a Focus Session for up to five topics in one subject. Today’s revisions come first, followed by the oldest overdue topics.",
+      "Subject progress shows small completions as less than 1% and explains when there are no topics yet.",
+      "Subject details refresh after backup restores and Drive sync. Replacing the study log ends any open Focus Session so it cannot change a restored topic.",
+      "Search, filter, and sort topic records within a subject. More prominent study dates distinguish repeated topic names."
+    ]},
     {"version":"1.3.0","build":13,"changes":[
       "Settings is grouped into Study setup, Reminders, Backup & recovery, and What’s New & About. What’s New shows changes by version and build.",
       "Weekly Review in Stats shows topics studied, questions studied, and revision completions by subject.",

@@ -91,6 +91,10 @@
       searchLimit: 50,
       searchPinned: false,
       statsPeriod: 'all',
+      statsSubject: null,
+      subjectRecordsLimit: 25,
+      reviewSubject: null,
+      reviewGeneration: null,
       settingsPage: 'study',
       intervalDraft: settingsDrafts.intervalDraft && Array.isArray(settingsDrafts.intervalDraft.values)
         ? settingsDrafts.intervalDraft : null,
@@ -180,6 +184,22 @@
       // Stats
       statsContainer: document.getElementById('stats-container'),
       statsPeriodButtons: document.querySelectorAll('[data-stats-period]'),
+      statsOverview: document.getElementById('stats-overview'),
+      subjectStats: document.getElementById('subject-stats'),
+      subjectStatsTitle: document.getElementById('subject-stats-title'),
+      btnSubjectStatsBack: document.getElementById('btn-subject-stats-back'),
+      subjectWorkload: document.getElementById('subject-workload'),
+      btnStartSubjectReview: document.getElementById('btn-start-subject-review'),
+      subjectReviewHint: document.getElementById('subject-review-hint'),
+      subjectWeekRange: document.getElementById('subject-week-range'),
+      subjectWeekMetrics: document.getElementById('subject-week-metrics'),
+      subjectRecordsCount: document.getElementById('subject-records-count'),
+      subjectRecordSearch: document.getElementById('subject-record-search'),
+      subjectRecordStatus: document.getElementById('subject-record-status'),
+      subjectRecordSort: document.getElementById('subject-record-sort'),
+      subjectRecords: document.getElementById('subject-records'),
+      btnSubjectRecordsMore: document.getElementById('btn-subject-records-more'),
+      reviewTitle: document.getElementById('review-title'),
 
       // Settings
       settingsLayout: document.getElementById('settings-layout'),
@@ -359,6 +379,17 @@
         var toFocus = state.lastFocusedElement;
         state.lastFocusedElement = null;
         if (toFocus === els.btnStartReview && toFocus.offsetParent === null) toFocus = els.btnNextDay;
+        if (state.activeView === 'stats' && state.statsSubject !== null) {
+          if (toFocus === els.btnStartSubjectReview && (toFocus.disabled || toFocus.offsetParent === null)) {
+            toFocus = els.subjectStatsTitle;
+          } else if (!toFocus.isConnected && toFocus.dataset.openDetail) {
+            toFocus = findSubjectRecord(toFocus.dataset.openDetail) || els.subjectStatsTitle;
+          }
+        }
+        if (state.activeView === 'stats' && state.statsSubject === null &&
+          (toFocus === els.btnStartSubjectReview || !toFocus.isConnected)) {
+          toFocus = els.statsPeriodButtons[state.statsPeriod === 'week' ? 1 : 0];
+        }
         if (!toFocus.isConnected && state.activeView === 'search') toFocus = els.btnSearchPinned;
         toFocus.focus();
       }
@@ -477,6 +508,7 @@
     function refreshCountdownAtMidnight() {
       window.clearTimeout(countdownTimer);
       renderExamCountdown(DateUtils.getTodayISO());
+      if (state.activeView === 'stats') renderStats();
       var midnight = new Date();
       midnight.setHours(24, 0, 0, 0);
       countdownTimer = window.setTimeout(refreshCountdownAtMidnight, Math.max(100, midnight.getTime() - Date.now()));
@@ -654,8 +686,9 @@
 
         html += '<div class="revision-card-actions">';
         if (completed) {
-          var doneDateStr = rev.completedDate ? DateUtils.formatDDMMYYYY(rev.completedDate) : 'Done';
-          html += '<span class="rev-completion-note">Completed on ' + escapeHtml(doneDateStr) + '</span>';
+          var completedDate = store.getRevisionCompletionDate(rev);
+          var completionNote = completedDate ? 'Completed on ' + DateUtils.formatDDMMYYYY(completedDate) : 'Completed';
+          html += '<span class="rev-completion-note">' + escapeHtml(completionNote) + '</span>';
           html += '<div class="rev-actions-right">';
           html += '<span class="rev-done-badge">&#10003; Completed</span>';
           html += '<button type="button" class="btn-complete completed" data-toggle-rev="' +
@@ -674,10 +707,16 @@
     }
 
     // ---------------- Add / Edit Modal ----------------
-    function startFocusReview() {
-      state.reviewQueue = store.getRevisionsDueForDate(state.selectedDate)
-        .filter(function (item) { return !item.revision.completed; })
-        .map(function (item) {
+    function reviewGeneration() {
+      var meta = store.getState().meta;
+      return JSON.stringify([meta.resetEpoch, meta.resetId, meta.resetAt]);
+    }
+
+    function startFocusReview(items, subject) {
+      state.reviewSubject = subject || null;
+      state.reviewGeneration = reviewGeneration();
+      els.reviewTitle.textContent = subject ? subject + ' focus session' : 'Focus session';
+      state.reviewQueue = items.map(function (item) {
           return { id: item.entry.id, stage: item.revision.label, dueDate: item.revision.dueDate };
         });
       state.reviewTotal = state.reviewQueue.length;
@@ -688,6 +727,8 @@
     }
 
     function renderFocusReview() {
+      var logReplaced = state.reviewGeneration !== reviewGeneration();
+      if (logReplaced) state.reviewQueue = [];
       var entry;
       var revision;
       while (state.reviewQueue.length > 0) {
@@ -696,15 +737,19 @@
         revision = entry && entry.revisions.find(function (candidate) {
           return candidate.label === item.stage && candidate.dueDate === item.dueDate;
         });
-        if (revision && revision.dueDate === item.dueDate && !revision.completed) break;
+        if (revision && !revision.completed && (!state.reviewSubject || entry.subject === state.reviewSubject)) break;
         state.reviewQueue.shift();
       }
       var hasItem = state.reviewQueue.length > 0;
-      state.reviewDisplayedKey = hasItem ? JSON.stringify(state.reviewQueue[0]) : null;
+      state.reviewDisplayedKey = hasItem
+        ? JSON.stringify([state.reviewQueue[0], entry.subject, entry.topic])
+        : null;
       els.btnReviewSkip.classList.toggle('hidden', !hasItem);
       els.btnReviewComplete.classList.toggle('hidden', !hasItem);
       if (!hasItem) {
-        els.reviewContent.textContent = 'Session finished.';
+        els.reviewContent.textContent = logReplaced
+          ? 'The study log was replaced. Start a new session to review the current topics.'
+          : 'Session finished.';
         if (!els.modalReview.classList.contains('hidden')) {
           els.modalReview.querySelector('.focus-review-actions [data-close-modal]').focus();
         }
@@ -712,7 +757,7 @@
       }
       var position = state.reviewTotal - state.reviewQueue.length + 1;
       els.reviewContent.innerHTML =
-        '<p class="section-meta">Revision ' + position + ' of ' + state.reviewTotal + '</p>' +
+        '<p class="section-meta">' + (state.reviewSubject ? 'Topic ' : 'Revision ') + position + ' of ' + state.reviewTotal + '</p>' +
         '<h3 class="panel-title">' + escapeHtml(entry.topic) + '</h3>' +
         '<div class="revision-badges">' + renderSubjectBadge(entry.subject) +
         '<span class="rev-stage-badge">' + escapeHtml(revision.label) + '</span></div>' +
@@ -914,8 +959,9 @@
         html += '<span>' + (rev.completed ? '&#10003;' : 'Pending') + '</span>';
         html += '</div>';
         html += '<div class="detail-rev-date">Scheduled: ' + escapeHtml(DateUtils.formatDDMMYYYY(rev.dueDate));
-        if (rev.completed && rev.completedDate) {
-          html += ' &middot; Completed: ' + escapeHtml(DateUtils.formatDDMMYYYY(rev.completedDate));
+        var completedDate = store.getRevisionCompletionDate(rev);
+        if (completedDate) {
+          html += ' &middot; Completed: ' + escapeHtml(DateUtils.formatDDMMYYYY(completedDate));
         }
         html += '</div>';
         html += '</div>';
@@ -1116,11 +1162,42 @@
     }
 
     // ---------------- Statistics View ----------------
+    function findSubjectCard(subject) {
+      return Array.from(els.statsContainer.querySelectorAll('[data-stats-subject]')).find(function (button) {
+        return button.dataset.statsSubject === subject;
+      });
+    }
+
     function renderStats() {
-      if (state.statsPeriod === 'week') {
-        renderWeeklyReview();
+      var focused = document.activeElement;
+      var restoreOverviewFocus = false;
+      var today = DateUtils.getTodayISO();
+      var showingSubject = state.statsSubject !== null;
+      var subjectDetails = showingSubject ? store.getSubjectDetails(state.statsSubject, today) : null;
+      if (showingSubject && !subjectDetails.stats) {
+        restoreOverviewFocus = els.subjectStats.contains(focused) && !isAnyModalOpen();
+        state.statsSubject = null;
+        showingSubject = false;
+      }
+      els.statsOverview.hidden = showingSubject;
+      els.subjectStats.hidden = !showingSubject;
+      els.btnFabAdd.classList.toggle('hidden', showingSubject);
+      if (showingSubject) {
+        renderSubjectStats(subjectDetails, today);
         return;
       }
+      var focusedSubject = focused && focused.dataset.statsSubject;
+      if (state.statsPeriod === 'week') renderWeeklyReview();
+      else renderStatsOverview();
+      if (restoreOverviewFocus) {
+        els.statsPeriodButtons[state.statsPeriod === 'week' ? 1 : 0].focus();
+      } else if (focusedSubject !== undefined) {
+        var button = findSubjectCard(focusedSubject);
+        if (button) button.focus({ preventScroll: true });
+      }
+    }
+
+    function renderStatsOverview() {
       var stats = store.getStats(DateUtils.getTodayISO());
       var html = '';
 
@@ -1138,34 +1215,50 @@
 
       html += '<div class="section-header"><h2 class="section-title">Subject-wise Breakdown</h2></div>';
       html += '<div class="subject-stats-list">';
-      stats.bySubject.forEach(function (row) {
+      stats.bySubject.forEach(function (row, index) {
         var pct = row.revisionsTotal > 0
-          ? Math.round((row.revisionsCompleted / row.revisionsTotal) * 100)
+          ? (row.revisionsCompleted / row.revisionsTotal) * 100
           : 0;
-        html += '<div class="subject-stat-card">';
-        html += '<div class="subject-stat-top">';
-        html += '<span class="subject-badge subject-' + escapeHtml(row.subject) + '">' + escapeHtml(row.subject) + '</span>';
-        html += '<span class="section-meta">' + row.revisionsCompleted + '/' + row.revisionsTotal + ' revisions (' + pct + '%)</span>';
-        html += '</div>';
-        html += '<div class="subject-stat-metrics">';
-        html += '<span><strong>' + row.topicsCount + '</strong> Topics</span>';
-        html += '<span><strong>' + row.questionsCount + '</strong> Questions</span>';
-        html += '<span><strong>' + row.revisionsPending + '</strong> Pending</span>';
-        html += '</div>';
-        html += '<div class="progress-track"><div class="progress-fill" style="width:' + pct + '%"></div></div>';
-        html += '</div>';
+        var percentage = pct > 0 && pct < 1 ? '&lt;1%' : (Math.floor(pct) + '%');
+        var summaryId = 'subject-summary-' + index;
+        html += subjectCardStart(row.subject, summaryId);
+        if (row.topicsCount === 0) {
+          html += '<span id="' + summaryId + '" class="subject-overview-summary">No topics logged yet</span>';
+        } else {
+          html += '<span id="' + summaryId + '" class="subject-overview-summary">' +
+            '<span class="subject-stat-metrics">' +
+            '<span><strong>' + row.topicsCount + '</strong> Topics</span>' +
+            '<span><strong>' + row.questionsCount + '</strong> Questions</span>' +
+            '<span>' + row.revisionsCompleted + ' of ' + row.revisionsTotal + ' revisions completed · ' + percentage + '</span></span>' +
+            '<span class="subject-stat-metrics">' +
+            '<span><strong>' + row.dueTodayPending + '</strong> Due today</span>' +
+            '<span><strong>' + row.overduePending + '</strong> Overdue</span>' +
+            '<span><strong>' + row.upcomingPending + '</strong> Upcoming</span></span></span>' +
+            '<span class="progress-track" aria-hidden="true"><span class="progress-fill" style="width:' + pct + '%"></span></span>';
+        }
+        html += '</button>';
       });
       html += '</div>';
 
       els.statsContainer.innerHTML = html;
     }
 
-    function renderWeeklyReview() {
-      var review = store.getWeeklyReview();
+    function subjectCardStart(subject, summaryId) {
+      return '<button type="button" class="subject-stat-card subject-stat-button" data-stats-subject="' +
+        escapeHtml(subject) + '" aria-label="' + escapeHtml(subject) + ' details" aria-describedby="' + summaryId + '">' +
+        '<span class="subject-stat-top">' + renderSubjectBadge(subject) + '<span class="section-meta" aria-hidden="true">Details &rsaquo;</span></span>';
+    }
+
+    function formatWeekRange(review) {
       var range = DateUtils.formatDisplayDate(review.startDate);
       if (review.startDate !== review.endDate) range += ' – ' + DateUtils.formatDisplayDate(review.endDate);
+      return range;
+    }
+
+    function renderWeeklyReview() {
+      var review = store.getWeeklyReview();
       var html = '<div class="section-header"><h2 class="section-title">Weekly Review</h2>' +
-        '<span class="section-meta">' + escapeHtml(range) + '</span></div>';
+        '<span class="section-meta">' + escapeHtml(formatWeekRange(review)) + '</span></div>';
       html += '<div class="stats-grid weekly-stats">';
       [
         [review.topics, 'Topics studied'],
@@ -1177,14 +1270,101 @@
       });
       html += '</div><h3 class="section-title weekly-subjects-heading">Progress by subject</h3>';
       if (review.bySubject.length === 0) html += '<div class="empty-box">No study or revision activity this week yet.</div>';
-      review.bySubject.forEach(function (row) {
-        html += '<div class="subject-stat-card">' + renderSubjectBadge(row.subject) +
-          '<div class="subject-stat-metrics"><span><strong>' + row.topics +
+      html += '<div class="subject-stats-list">';
+      review.bySubject.forEach(function (row, index) {
+        var summaryId = 'week-subject-summary-' + index;
+        html += subjectCardStart(row.subject, summaryId) +
+          '<span class="subject-stat-metrics" id="' + summaryId + '"><span><strong>' + row.topics +
           '</strong> Topics</span><span><strong>' + row.questions +
           '</strong> Questions</span><span><strong>' + row.completed +
-          '</strong> Revisions completed</span></div></div>';
+          '</strong> Revisions completed</span></span></button>';
       });
-      els.statsContainer.innerHTML = html;
+      els.statsContainer.innerHTML = html + '</div>';
+    }
+
+    function findSubjectRecord(id) {
+      return Array.from(els.subjectRecords.querySelectorAll('[data-open-detail]')).find(function (button) {
+        return button.dataset.openDetail === id;
+      });
+    }
+
+    function renderSubjectMetrics(container, metrics) {
+      container.innerHTML = metrics.map(function (metric) {
+        return '<div class="stat-card"><div class="stat-value">' + metric[0] +
+          '</div><div class="stat-label">' + metric[1] + '</div></div>';
+      }).join('');
+    }
+
+    var SUBJECT_REVIEW_LIMIT = 5;
+    var SUBJECT_RECORDS_PAGE_SIZE = 25;
+
+    function renderSubjectStats(detail, today) {
+      today = today || DateUtils.getTodayISO();
+      detail = detail || store.getSubjectDetails(state.statsSubject, today);
+      var stats = detail.stats;
+      var week = detail.week;
+      var ready = Math.min(detail.reviewItems.length, SUBJECT_REVIEW_LIMIT);
+      var focused = document.activeElement;
+      els.subjectStatsTitle.textContent = state.statsSubject;
+      renderSubjectMetrics(els.subjectWorkload, [
+        [stats ? stats.dueTodayPending : 0, 'Due today'],
+        [stats ? stats.overduePending : 0, 'Overdue'],
+        [stats ? stats.upcomingPending : 0, 'Upcoming']
+      ]);
+      els.btnStartSubjectReview.hidden = ready === 0;
+      els.btnStartSubjectReview.textContent = 'Review ' + ready + (ready === 1 ? ' topic' : ' topics');
+      els.subjectReviewHint.textContent = ready
+        ? 'Today’s revisions first, then the oldest overdue. One revision per topic.'
+        : 'No revisions due today or overdue for this subject.';
+      els.subjectWeekRange.textContent = formatWeekRange(week);
+      renderSubjectMetrics(els.subjectWeekMetrics, [
+        [week.studyDays, 'Study days'], [week.questions, 'Questions logged'], [week.completed, 'Revisions completed']
+      ]);
+      renderSubjectRecords(detail.records, today);
+      if (focused === els.btnStartSubjectReview && ready === 0) els.subjectStatsTitle.focus();
+    }
+
+    function renderSubjectRecords(allRecords, today) {
+      today = today || DateUtils.getTodayISO();
+      allRecords = allRecords || store.getSubjectDetails(state.statsSubject, today).records;
+      var focused = document.activeElement;
+      var focusedRecord = els.subjectRecords.contains(focused) ? focused.dataset.openDetail : null;
+      var filters = {
+        query: els.subjectRecordSearch.value,
+        status: els.subjectRecordStatus.value,
+        sort: els.subjectRecordSort.value
+      };
+      var matches = store.filterSubjectRecords(allRecords, filters, today);
+      var records = matches.slice(0, state.subjectRecordsLimit);
+      var remaining = matches.length - records.length;
+      var noun = filters.query.trim() || filters.status !== 'all' ? 'match' : 'record';
+      var plural = noun === 'match' ? 'matches' : 'records';
+      var shown = remaining ? records.length + ' of ' : '';
+      els.subjectRecordsCount.textContent = shown + matches.length + ' ' + (matches.length === 1 ? noun : plural);
+      els.btnSubjectRecordsMore.hidden = remaining === 0;
+      els.btnSubjectRecordsMore.textContent = 'Show more (' + remaining + ' remaining)';
+      els.subjectRecords.innerHTML = records.length ? records.map(function (record) {
+        var next = 'No pending revisions';
+        var date = filters.status === 'upcoming' ? record.nextUpcoming : record.nextDue;
+        if (record.hasDueToday && (filters.status === 'today' ||
+          (filters.status === 'all' && filters.sort === 'priority'))) date = today;
+        if (date) {
+          var due = DateUtils.compareISO(date, today);
+          next = due === 0 ? 'Due today' : (due < 0 ? 'Overdue · ' : 'Upcoming · ') + DateUtils.formatDisplayDate(date);
+        }
+        var entry = record.entry;
+        return '<button type="button" class="subject-record" data-open-detail="' + escapeHtml(entry.id) + '">' +
+          '<span class="subject-record-heading"><span class="subject-record-title">' + escapeHtml(entry.topic) + '</span>' +
+          '<span class="subject-record-date">Studied <time datetime="' + escapeHtml(entry.studyDate) + '">' +
+          escapeHtml(DateUtils.formatDisplayDate(entry.studyDate)) + '</time></span></span>' +
+          '<span class="subject-record-meta">' +
+          '<span>' + (record.lastRevised ? 'Last revised ' + escapeHtml(DateUtils.formatDisplayDate(record.lastRevised)) : 'Not yet revised') + '</span>' +
+          '<span>' + escapeHtml(next) + '</span><span>' + record.completed + ' of ' + entry.revisions.length +
+          ' stages completed</span></span></button>';
+      }).join('') : '<div class="empty-box">' +
+        (allRecords.length ? 'No topic records match your search or status.' : 'No topics logged yet.') + '</div>';
+      if (focusedRecord) (findSubjectRecord(focusedRecord) || els.subjectRecordSearch).focus({ preventScroll: true });
+      if (focused === els.btnSubjectRecordsMore && remaining === 0) els.subjectRecordSearch.focus({ preventScroll: true });
     }
 
     // ---------------- Settings View ----------------
@@ -1613,7 +1793,47 @@
           renderStats();
         });
       });
-      els.btnStartReview.addEventListener('click', startFocusReview);
+      els.statsContainer.addEventListener('click', function (event) {
+        var button = event.target.closest('[data-stats-subject]');
+        if (!button) return;
+        state.statsSubject = button.dataset.statsSubject;
+        state.subjectRecordsLimit = SUBJECT_RECORDS_PAGE_SIZE;
+        els.subjectRecordSearch.value = '';
+        els.subjectRecordStatus.value = 'all';
+        els.subjectRecordSort.value = 'recent';
+        renderStats();
+        window.scrollTo(0, 0);
+        els.subjectStatsTitle.focus({ preventScroll: true });
+      });
+      els.btnSubjectStatsBack.addEventListener('click', function () {
+        var subject = state.statsSubject;
+        state.statsSubject = null;
+        renderStats();
+        var button = findSubjectCard(subject);
+        (button || els.statsPeriodButtons[state.statsPeriod === 'week' ? 1 : 0]).focus();
+      });
+      function applySubjectRecordControls() {
+        state.subjectRecordsLimit = SUBJECT_RECORDS_PAGE_SIZE;
+        renderSubjectRecords();
+      }
+      els.subjectRecordSearch.addEventListener('input', applySubjectRecordControls);
+      els.subjectRecordStatus.addEventListener('change', applySubjectRecordControls);
+      els.subjectRecordSort.addEventListener('change', applySubjectRecordControls);
+      els.btnSubjectRecordsMore.addEventListener('click', function () {
+        var previousCount = state.subjectRecordsLimit;
+        state.subjectRecordsLimit += SUBJECT_RECORDS_PAGE_SIZE;
+        renderSubjectRecords();
+        var next = els.subjectRecords.querySelectorAll('[data-open-detail]')[previousCount];
+        (next || els.subjectStatsTitle).focus();
+      });
+      els.btnStartReview.addEventListener('click', function () {
+        var items = store.getRevisionsDueForDate(state.selectedDate).filter(function (item) { return !item.revision.completed; });
+        startFocusReview(items);
+      });
+      els.btnStartSubjectReview.addEventListener('click', function () {
+        var items = store.getSubjectDetails(state.statsSubject).reviewItems;
+        startFocusReview(items.slice(0, SUBJECT_REVIEW_LIMIT), state.statsSubject);
+      });
       [els.btnReviewSkip, els.btnReviewComplete].forEach(function (button) {
         button.addEventListener('pointerdown', function () {
           state.reviewActionKey = state.reviewDisplayedKey;
@@ -1635,6 +1855,7 @@
       function currentReviewAction() {
         var armedKey = state.reviewActionKey;
         state.reviewActionKey = null;
+        if (state.reviewGeneration !== reviewGeneration()) return null;
         return (!armedKey || armedKey === state.reviewDisplayedKey) && state.reviewQueue[0];
       }
 

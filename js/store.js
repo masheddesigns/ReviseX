@@ -326,6 +326,7 @@
 
     var q = parseInt(entry.questions, 10);
     var questions = isNaN(q) || q < 0 ? 0 : q;
+    var studyDate = entry.studyDate.trim();
     var revisions = [];
     if (Array.isArray(entry.revisions) && entry.revisions.length > 0) {
       revisions = entry.revisions.map(function (rev, idx) {
@@ -333,8 +334,8 @@
         var days = parseInt(rev && rev.intervalDays, 10);
         if (isNaN(days) || days < 1) days = fallbackInterval;
         var dueDate = rev && DateUtils.parseISO(rev.dueDate)
-          ? rev.dueDate
-          : DateUtils.addDaysISO(entry.studyDate, days);
+          ? rev.dueDate.trim()
+          : DateUtils.addDaysISO(studyDate, days);
         var completed = Boolean(rev && rev.completed);
         return {
           label: revisionLabel(rev, idx),
@@ -349,7 +350,7 @@
         };
       });
     } else {
-      revisions = buildRevisions(entry.studyDate, intervals, null, entry.updatedAt || null);
+      revisions = buildRevisions(studyDate, intervals, null, entry.updatedAt || null);
     }
 
     var revisionPlan = sanitizeRevisionPlan(entry.revisionPlan) ||
@@ -359,7 +360,7 @@
       subject: entry.subject.trim(),
       topic: entry.topic.trim(),
       questions: questions,
-      studyDate: entry.studyDate,
+      studyDate: studyDate,
       createdAt: entry.createdAt || new Date().toISOString(),
       updatedAt: entry.updatedAt || entry.createdAt || new Date().toISOString(),
       deletedAt: null,
@@ -1099,7 +1100,7 @@
         subject: subject,
         topic: topic,
         questions: questions,
-        studyDate: data.studyDate
+        studyDate: data.studyDate.trim()
       };
     }
 
@@ -1493,12 +1494,7 @@
         return topicMatch || subjectMatch || dateTextMatch;
       });
 
-      results.sort(function (a, b) {
-        if (a.studyDate !== b.studyDate) {
-          return a.studyDate > b.studyDate ? -1 : 1;
-        }
-        return b.createdAt.localeCompare(a.createdAt);
-      });
+      results.sort(compareStudyEntries);
 
       return results;
     }
@@ -1521,9 +1517,9 @@
       return list;
     }
 
-    function getStats(referenceTodayISO) {
+    function getStats(referenceTodayISO, entries) {
       var today = referenceTodayISO || DateUtils.getTodayISO();
-      var activeEntries = getEntries();
+      var activeEntries = entries || getEntries();
       var totalTopics = activeEntries.length;
       var totalQuestions = 0;
       var totalRevisionsCompleted = 0;
@@ -1542,7 +1538,10 @@
             questionsCount: 0,
             revisionsTotal: 0,
             revisionsCompleted: 0,
-            revisionsPending: 0
+            revisionsPending: 0,
+            overduePending: 0,
+            dueTodayPending: 0,
+            upcomingPending: 0
           };
         }
         return subjectMap[subj];
@@ -1566,12 +1565,16 @@
           } else {
             bucket.revisionsPending += 1;
             totalRevisionsPending += 1;
-            if (DateUtils.compareISO(rev.dueDate, today) < 0) {
+            var due = DateUtils.compareISO(rev.dueDate, today);
+            if (due < 0) {
               overduePending += 1;
-            } else if (rev.dueDate === today) {
+              bucket.overduePending += 1;
+            } else if (due === 0) {
               dueTodayPending += 1;
+              bucket.dueTodayPending += 1;
             } else {
               upcomingPending += 1;
+              bucket.upcomingPending += 1;
             }
           }
         });
@@ -1591,25 +1594,29 @@
       };
     }
 
-    function getWeeklyReview(referenceDate) {
+    function revisionCompletionDate(revision) {
+      if (!revision.completed) return null;
+      if (DateUtils.parseISO(revision.completedDate)) return revision.completedDate.trim();
+      // Older backups have only an instant. Keep its calendar date stable across devices.
+      var recorded = new Date(revision.completedAt || '');
+      return Number.isFinite(recorded.getTime())
+        ? DateUtils.toISO(recorded.getUTCFullYear(), recorded.getUTCMonth() + 1, recorded.getUTCDate())
+        : null;
+    }
+
+    function getWeeklyReview(referenceDate, entries) {
       var today = DateUtils.parseISO(referenceDate) ? referenceDate : DateUtils.getTodayISO();
       var calendarDate = DateUtils.parseISO(today);
       var weekday = new Date(Date.UTC(calendarDate.year, calendarDate.month - 1, calendarDate.day)).getUTCDay();
       var monday = DateUtils.addDaysISO(today, -((weekday + 6) % 7));
       var review = { startDate: monday, endDate: today, topics: 0, questions: 0, completed: 0, bySubject: [] };
       var subjects = new Map();
-      getEntries().forEach(function (entry) {
+      var studyDays = new Set();
+      (entries || getEntries()).forEach(function (entry) {
         var studied = DateUtils.compareISO(entry.studyDate, monday) >= 0 && DateUtils.compareISO(entry.studyDate, today) <= 0;
         var completed = entry.revisions.filter(function (revision) {
-          if (!revision.completed) return false;
-          var date = revision.completedDate;
-          if (!DateUtils.parseISO(date) && revision.completedAt) {
-            var recorded = new Date(revision.completedAt);
-            if (Number.isFinite(recorded.getTime())) {
-              date = DateUtils.toISO(recorded.getFullYear(), recorded.getMonth() + 1, recorded.getDate());
-            }
-          }
-          return DateUtils.parseISO(date) && DateUtils.compareISO(date, monday) >= 0 && DateUtils.compareISO(date, today) <= 0;
+          var date = revisionCompletionDate(revision);
+          return date && DateUtils.compareISO(date, monday) >= 0 && DateUtils.compareISO(date, today) <= 0;
         }).length;
         if (!studied && !completed) return;
 
@@ -1618,6 +1625,7 @@
         }
         var subject = subjects.get(entry.subject);
         if (studied) {
+          studyDays.add(entry.studyDate);
           subject.topics += 1;
           subject.questions += entry.questions;
           review.topics += 1;
@@ -1629,7 +1637,98 @@
       review.bySubject = Array.from(subjects.values()).sort(function (first, second) {
         return first.subject.localeCompare(second.subject);
       });
+      review.studyDays = studyDays.size;
       return review;
+    }
+
+    function getSubjectDetails(subject, referenceDate) {
+      var today = referenceDate || DateUtils.getTodayISO();
+      var entries = getEntries().filter(function (entry) { return entry.subject === subject; });
+      var reviewItems = [];
+      var records = entries.map(function (entry) {
+        var completed = 0;
+        var lastRevised = null;
+        var nextDue = null;
+        var dueToday = null;
+        var nextUpcoming = null;
+        entry.revisions.forEach(function (revision) {
+          if (revision.completed) {
+            completed += 1;
+            var date = revisionCompletionDate(revision);
+            if (date && (!lastRevised || DateUtils.compareISO(date, lastRevised) > 0)) lastRevised = date;
+            return;
+          }
+          if (!nextDue || DateUtils.compareISO(revision.dueDate, nextDue.dueDate) < 0) nextDue = revision;
+          var due = DateUtils.compareISO(revision.dueDate, today);
+          if (!dueToday && due === 0) dueToday = revision;
+          if (due > 0 && (!nextUpcoming || DateUtils.compareISO(revision.dueDate, nextUpcoming) < 0)) {
+            nextUpcoming = revision.dueDate;
+          }
+        });
+        var review = dueToday || nextDue;
+        if (review && DateUtils.compareISO(review.dueDate, today) <= 0) reviewItems.push({ entry: entry, revision: review });
+        return {
+          entry: entry, completed: completed, lastRevised: lastRevised, nextDue: nextDue && nextDue.dueDate,
+          hasDueToday: Boolean(dueToday), nextUpcoming: nextUpcoming
+        };
+      });
+      reviewItems.sort(function (a, b) {
+        return Number(DateUtils.compareISO(b.revision.dueDate, today) === 0) -
+          Number(DateUtils.compareISO(a.revision.dueDate, today) === 0) ||
+          DateUtils.compareISO(a.revision.dueDate, b.revision.dueDate) ||
+          a.entry.topic.localeCompare(b.entry.topic) || compareEntryIds(a.entry, b.entry);
+      });
+      var topics = new Set();
+      reviewItems = reviewItems.filter(function (item) {
+        var topic = item.entry.topic.toLowerCase();
+        if (topics.has(topic)) return false;
+        topics.add(topic);
+        return true;
+      });
+      records.sort(function (a, b) { return compareStudyEntries(a.entry, b.entry); });
+      var stats = getStats(today, entries).bySubject.find(function (row) { return row.subject === subject; });
+      return { stats: stats, week: getWeeklyReview(today, entries), records: records, reviewItems: reviewItems };
+    }
+
+    function filterSubjectRecords(records, filters, today) {
+      var query = filters.query.trim().toLowerCase();
+      var status = filters.status;
+      var matches = records.filter(function (record) {
+        if (query && record.entry.topic.toLowerCase().indexOf(query) === -1) return false;
+        if (status === 'today') return record.hasDueToday;
+        if (status === 'overdue') return record.nextDue && DateUtils.compareISO(record.nextDue, today) < 0;
+        if (status === 'upcoming') return Boolean(record.nextUpcoming);
+        if (status === 'completed') return !record.nextDue;
+        return true;
+      });
+
+      if (filters.sort === 'topic') {
+        matches.sort(function (a, b) {
+          return a.entry.topic.localeCompare(b.entry.topic, undefined, { sensitivity: 'base' }) ||
+            compareStudyEntries(a.entry, b.entry);
+        });
+      } else if (filters.sort === 'priority') {
+        matches.sort(function (a, b) {
+          if (status === 'all' && a.hasDueToday !== b.hasDueToday) return a.hasDueToday ? -1 : 1;
+          if (status === 'today' || (status === 'all' && a.hasDueToday)) return compareStudyEntries(a.entry, b.entry);
+          var aDate = status === 'upcoming' ? a.nextUpcoming : a.nextDue;
+          var bDate = status === 'upcoming' ? b.nextUpcoming : b.nextDue;
+          if (aDate && bDate) {
+            return DateUtils.compareISO(aDate, bDate) || compareStudyEntries(a.entry, b.entry);
+          }
+          return Number(Boolean(bDate)) - Number(Boolean(aDate)) || compareStudyEntries(a.entry, b.entry);
+        });
+      }
+      return matches;
+    }
+
+    function compareEntryIds(a, b) {
+      return a.id === b.id ? 0 : (a.id < b.id ? -1 : 1);
+    }
+
+    function compareStudyEntries(a, b) {
+      return DateUtils.compareISO(b.studyDate, a.studyDate) ||
+        String(b.createdAt).localeCompare(String(a.createdAt)) || compareEntryIds(a, b);
     }
 
     function exportData(snapshot) {
@@ -2250,6 +2349,9 @@
       getTopicSuggestions: getTopicSuggestions,
       getStats: getStats,
       getWeeklyReview: getWeeklyReview,
+      getSubjectDetails: getSubjectDetails,
+      filterSubjectRecords: filterSubjectRecords,
+      getRevisionCompletionDate: revisionCompletionDate,
       validateBackup: validateBackup,
       exportData: exportData,
       exportSyncData: exportSyncData,

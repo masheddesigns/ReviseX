@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="theme-color" content="#0b0f17" />
-  <meta name="description" content="Personal SSC exam study diary and spaced-revision scheduler. Offline-first, fast, and distraction-free." />
+  <meta name="description" content="Offline-first SSC study tracker with spaced revision, subject stats, Focus Sessions, and optional Google Drive backup." />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <title>SSC Smart Revision Tracker</title>
@@ -187,11 +187,64 @@
 
       <!-- VIEW 3: STATISTICS -->
       <section class="view" id="view-stats" aria-label="Study Statistics">
-        <div class="stats-period" role="group" aria-label="Statistics period">
-          <button type="button" class="chip active" data-stats-period="all" aria-pressed="true">All time</button>
-          <button type="button" class="chip" data-stats-period="week" aria-pressed="false">This week</button>
+        <div id="stats-overview">
+          <div class="stats-period" role="group" aria-label="Statistics period">
+            <button type="button" class="chip active" data-stats-period="all" aria-pressed="true">All time</button>
+            <button type="button" class="chip" data-stats-period="week" aria-pressed="false">This week</button>
+          </div>
+          <div id="stats-container"></div>
         </div>
-        <div id="stats-container"></div>
+        <section id="subject-stats" aria-labelledby="subject-stats-title" hidden>
+          <button type="button" class="btn btn-secondary btn-sm subject-stats-back" id="btn-subject-stats-back">&larr; Back to Stats</button>
+          <h2 class="settings-title" id="subject-stats-title" tabindex="-1"></h2>
+          <section class="panel-card" aria-labelledby="subject-workload-title">
+            <h3 class="panel-title" id="subject-workload-title">Revision workload</h3>
+            <div class="subject-metric-grid" id="subject-workload"></div>
+            <div class="subject-review-action">
+              <button type="button" class="btn btn-primary" id="btn-start-subject-review" aria-describedby="subject-review-hint">Start Focus Session</button>
+              <p class="section-meta" id="subject-review-hint"></p>
+            </div>
+          </section>
+          <section class="panel-card" aria-labelledby="subject-week-title">
+            <div class="section-header">
+              <h3 class="panel-title" id="subject-week-title">This week</h3>
+              <span class="section-meta" id="subject-week-range"></span>
+            </div>
+            <div class="subject-metric-grid" id="subject-week-metrics"></div>
+          </section>
+          <section class="panel-card" aria-labelledby="subject-records-title">
+            <div class="section-header">
+              <h3 class="panel-title" id="subject-records-title">Topic records</h3>
+              <span class="section-meta" id="subject-records-count" aria-live="polite"></span>
+            </div>
+            <div class="subject-record-controls">
+              <div>
+                <label class="field-label" for="subject-record-search">Search this subject</label>
+                <input type="search" class="input-control" id="subject-record-search" placeholder="Topic name" />
+              </div>
+              <div>
+                <label class="field-label" for="subject-record-status">Status</label>
+                <select class="input-control" id="subject-record-status">
+                  <option value="all">All statuses</option>
+                  <option value="today">Due today</option>
+                  <option value="overdue">Overdue</option>
+                  <option value="upcoming">Upcoming</option>
+                  <option value="completed">Completed</option>
+                </select>
+              </div>
+              <div>
+                <label class="field-label" for="subject-record-sort">Sort by</label>
+                <select class="input-control" id="subject-record-sort">
+                  <option value="recent">Recently studied</option>
+                  <option value="priority">Review priority</option>
+                  <option value="topic">Topic A–Z</option>
+                </select>
+              </div>
+            </div>
+            <div id="subject-records"></div>
+            <button type="button" class="btn btn-secondary btn-sm" id="btn-subject-records-more" hidden>Show more</button>
+          </section>
+        </section>
       </section>
 
       <!-- VIEW 4: SETTINGS -->
