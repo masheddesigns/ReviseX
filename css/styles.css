@@ -75,6 +75,11 @@ button {
   cursor: pointer;
 }
 
+:where(button, a, input, select, textarea, summary, [tabindex]):focus-visible {
+  outline: 2px solid var(--accent-text);
+  outline-offset: 2px;
+}
+
 .hidden {
   display: none !important;
 }
@@ -1197,7 +1202,6 @@ html {
   color: var(--text);
   font-weight: 600;
   text-align: right;
-  outline: none;
 }
 
 .interval-unit {
@@ -1256,7 +1260,6 @@ html {
   border: 1px solid var(--border-strong);
   background: var(--bg-input);
   color: var(--text);
-  outline: none;
   transition: border-color 0.15s;
 }
 
@@ -2141,6 +2144,13 @@ body.dialog-open {
   }
 }
 
+@media (min-width: 640px) and (max-width: 959px) {
+  .app-shell,
+  .bottom-nav {
+    max-width: 680px;
+  }
+}
+
 @media (min-width: 960px) {
   .app-shell {
     max-width: 1120px;
@@ -2294,7 +2304,7 @@ body.dialog-open {
   top: calc(var(--header-height) + var(--safe-top) + 8px);
   bottom: auto;
   transform: translateX(-50%);
-  z-index: 70;
+  z-index: 50;
   width: calc(100% - 24px);
   max-width: 480px;
   background: var(--bg-elevated);
@@ -2480,7 +2490,7 @@ body.dialog-open {
   padding-left: 20px;
 }
 
-@media (max-width: 740px) {
+@media (max-width: 959px) {
   .settings-layout {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -2502,6 +2512,7 @@ body.dialog-open {
   .subject-record-controls .input-control,
   .subject-option,
   .subject-tag-remove,
+  .subject-order-btn,
   .interval-remove-btn,
   .date-nav-arrow,
   .timeline-section .text-btn,
@@ -2513,6 +2524,7 @@ body.dialog-open {
 
   .icon-btn,
   .subject-tag-remove,
+  .subject-order-btn,
   .interval-remove-btn {
     min-width: 48px;
   }
@@ -2522,7 +2534,7 @@ body.dialog-open {
   }
 }
 
-@media (max-width: 740px) {
+@media (max-width: 959px) {
   #btn-add-for-day,
   #btn-empty-add-study {
     display: none;
@@ -2690,6 +2702,12 @@ body.dialog-open {
 
 .fab:active {
   transform: scale(0.97);
+}
+
+@media (min-width: 640px) and (max-width: 959px) {
+  .fab {
+    right: max(16px, calc(50% - 324px));
+  }
 }
 
 @media (max-width: 959px) {

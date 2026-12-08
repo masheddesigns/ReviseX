@@ -559,7 +559,7 @@
       if (!isTimeline) {
         els.btnJumpToday.classList.add('hidden');
       }
-      els.btnFabAdd.classList.toggle('hidden', viewName === 'settings');
+      els.btnFabAdd.classList.toggle('hidden', viewName !== 'timeline');
       if (els.btnDesktopAdd) {
         els.btnDesktopAdd.classList.toggle('hidden', viewName === 'settings');
       }
@@ -1387,7 +1387,6 @@
       }
       els.statsOverview.hidden = showingSubject;
       els.subjectStats.hidden = !showingSubject;
-      els.btnFabAdd.classList.toggle('hidden', showingSubject);
       if (showingSubject) {
         renderSubjectStats(subjectDetails, today);
         return;
