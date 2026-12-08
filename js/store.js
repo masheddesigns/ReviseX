@@ -1045,6 +1045,20 @@
       return getSubjects();
     }
 
+    function moveSubject(fromIndex, toIndex) {
+      var list = getSubjects();
+      if (
+        fromIndex < 0 || fromIndex >= list.length ||
+        toIndex < 0 || toIndex >= list.length ||
+        fromIndex === toIndex
+      ) {
+        return list;
+      }
+      var item = list.splice(fromIndex, 1)[0];
+      list.splice(toIndex, 0, item);
+      return updateSubjects(list);
+    }
+
     function getNotificationSettings() {
       return sanitizeNotificationSettings(state.settings && state.settings.notifications);
     }
@@ -2329,6 +2343,7 @@
       getSubjects: getSubjects,
       getSubjectColor: getSubjectColor,
       updateSubjects: updateSubjects,
+      moveSubject: moveSubject,
       resetSubjectsToDefault: resetSubjectsToDefault,
       getNotificationSettings: getNotificationSettings,
       updateNotificationSettings: updateNotificationSettings,

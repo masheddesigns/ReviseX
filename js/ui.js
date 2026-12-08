@@ -87,6 +87,7 @@
       entryModalSubject: 'Maths',
       searchQuery: '',
       searchSubject: '__ALL__',
+      timelineSubject: '__ALL__',
       searchDateISO: '',
       searchLimit: 50,
       searchPinned: false,
@@ -104,6 +105,8 @@
       clientIdDraft: typeof settingsDrafts.clientIdDraft === 'string' ? settingsDrafts.clientIdDraft : null,
       reviewQueue: [],
       reviewTotal: 0,
+      reviewCompleted: 0,
+      reviewSkipped: 0,
       reviewDisplayedKey: null,
       reviewActionKey: null,
       overdueLimit: 30,
@@ -153,6 +156,8 @@
       labelRelativeDay: document.getElementById('label-relative-day'),
       labelSelectedDate: document.getElementById('label-selected-date'),
       timelineSwipeArea: document.getElementById('timeline-swipe-area'),
+      timelineSubjectChips: document.getElementById('timeline-subject-chips'),
+      statsSubjectChips: document.getElementById('stats-subject-chips'),
       studyLogCount: document.getElementById('study-log-count'),
       studyLogContainer: document.getElementById('study-log-container'),
       btnAddForDay: document.getElementById('btn-add-for-day'),
@@ -309,6 +314,10 @@
     };
 
     var toastTimer = null;
+    var backStack = [];
+    var retiringBackEntry = false;
+    var modalTriggers = new Map();
+    var appShell = document.querySelector('.app-shell');
 
     function showToast(message) {
       els.toast.textContent = message;
@@ -339,13 +348,56 @@
       }
     }
 
+    function syncBackEntry() {
+      var guarded = window.history.state && window.history.state.sscBack;
+      if (isAnyModalOpen() || backStack.length) {
+        if (!guarded) window.history.pushState({ sscBack: true }, '');
+      } else if (guarded && !retiringBackEntry) {
+        retiringBackEntry = true;
+        window.history.back();
+      }
+    }
+
+    function updateModalAccess() {
+      var open = getOpenModals();
+      appShell.inert = open.length > 0;
+      document.body.classList.toggle('dialog-open', open.length > 0);
+      open.forEach(function (modal, index) {
+        modal.inert = index !== open.length - 1;
+      });
+      syncUpdateSnackbarVisibility();
+      sizeEntryEditor();
+      syncBackEntry();
+    }
+
+    function sizeEntryEditor() {
+      var viewport = window.visualViewport;
+      var sheet = els.modalEntry;
+      if (!viewport || viewport.scale !== 1 || sheet.classList.contains('hidden')) {
+        sheet.style.removeProperty('--editor-height');
+        sheet.style.removeProperty('--editor-top');
+        return;
+      }
+      sheet.style.setProperty('--editor-height', Math.floor(viewport.height) + 'px');
+      sheet.style.setProperty('--editor-top', Math.round(viewport.offsetTop) + 'px');
+      var control = document.activeElement;
+      if (sheet.contains(control) && control.matches('input, select, textarea')) {
+        var bounds = control.getBoundingClientRect();
+        var body = els.entryForm.getBoundingClientRect();
+        if (bounds.top < body.top || bounds.bottom > body.bottom) control.scrollIntoView({ block: 'nearest' });
+      }
+    }
+
     function openModal(modalEl) {
+      modalTriggers.set(modalEl, document.activeElement);
       if (!isAnyModalOpen()) {
         state.lastFocusedElement = document.activeElement;
       }
+      modalEl.inert = false;
       modalEl.classList.remove('hidden');
-      syncUpdateSnackbarVisibility();
+      updateModalAccess();
       setTimeout(function () {
+        if (modalEl.inert || modalEl.classList.contains('hidden')) return;
         var focusables = getFocusableElements(modalEl);
         if (focusables.length > 0) {
           focusables[0].focus();
@@ -354,24 +406,18 @@
     }
 
     function closeModal(modalEl) {
+      if (modalEl.classList.contains('hidden')) return;
+      var trigger = modalTriggers.get(modalEl);
+      modalTriggers.delete(modalEl);
       modalEl.classList.add('hidden');
-      syncUpdateSnackbarVisibility();
-      if (!isAnyModalOpen()) restoreModalFocus();
-    }
-
-    function closeAllModals() {
-      [
-        els.modalEntry,
-        els.modalDetail,
-        els.modalReview,
-        els.modalCalendar,
-        els.modalGotoDate,
-        els.modalConfirm
-      ].forEach(function (m) {
-        m.classList.add('hidden');
-      });
-      syncUpdateSnackbarVisibility();
-      restoreModalFocus();
+      updateModalAccess();
+      var open = getOpenModals();
+      if (!open.length) restoreModalFocus();
+      else {
+        var top = open[open.length - 1];
+        var next = top.contains(trigger) && trigger.isConnected ? trigger : getFocusableElements(top)[0];
+        if (next) next.focus({ preventScroll: true });
+      }
     }
 
     function restoreModalFocus() {
@@ -413,8 +459,78 @@
     }
 
     // ---------------- View Switching ----------------
-    function switchView(viewName) {
+    function rememberRoute(trigger) {
+      var focused = trigger || document.activeElement;
+      backStack.push({
+        view: state.activeView,
+        settingsOpen: els.settingsLayout.hasAttribute('data-open'),
+        settingsPage: state.settingsPage,
+        selectedDate: state.selectedDate,
+        overdueExpanded: state.overdueExpanded,
+        overdueLimit: state.overdueLimit,
+        searchQuery: state.searchQuery,
+        searchSubject: state.searchSubject,
+        searchDateISO: state.searchDateISO,
+        searchPinned: state.searchPinned,
+        searchLimit: state.searchLimit,
+        statsPeriod: state.statsPeriod,
+        subject: state.statsSubject,
+        subjectFocus: focused && focused.dataset.statsSubject,
+        recordFocus: focused && focused.dataset.openDetail,
+        subjectQuery: els.subjectRecordSearch.value,
+        subjectStatus: els.subjectRecordStatus.value,
+        subjectSort: els.subjectRecordSort.value,
+        subjectLimit: state.subjectRecordsLimit,
+        scrollY: window.scrollY
+      });
+      syncBackEntry();
+    }
+
+    function restoreRoute(route) {
+      state.selectedDate = route.selectedDate;
+      state.overdueExpanded = route.overdueExpanded;
+      state.overdueLimit = route.overdueLimit;
+      state.searchQuery = route.searchQuery;
+      state.searchSubject = route.searchSubject;
+      state.searchDateISO = route.searchDateISO;
+      state.searchPinned = route.searchPinned;
+      state.searchLimit = route.searchLimit;
+      els.searchQueryInput.value = route.searchQuery;
+      els.searchDateInput.value = route.searchDateISO;
+      state.statsPeriod = route.statsPeriod;
+      syncStatsPeriodButtons();
+      state.statsSubject = route.subject;
+      state.subjectRecordsLimit = route.subjectLimit;
+      state.settingsPage = route.settingsPage;
+      els.subjectRecordSearch.value = route.subjectQuery;
+      els.subjectRecordStatus.value = route.subjectStatus;
+      els.subjectRecordSort.value = route.subjectSort;
+      switchView(route.view, false);
+      els.settingsLayout.toggleAttribute('data-open', route.settingsOpen);
+      var focus = Array.from(els.navItems).find(function (button) { return button.dataset.view === route.view; });
+      if (route.view === 'stats') {
+        focus = route.subject === null
+          ? findSubjectCard(route.subjectFocus) || focus
+          : findSubjectRecord(route.recordFocus) || els.subjectStatsTitle;
+      } else if (route.view === 'settings') {
+        focus = route.settingsOpen ? document.getElementById('settings-' + route.settingsPage + '-title')
+          : els.settingsLayout.querySelector('[aria-current="true"]');
+      }
+      if (focus) focus.focus({ preventScroll: true });
+      window.scrollTo(0, route.scrollY);
+    }
+
+    function goBackInApp() {
+      var open = getOpenModals();
+      if (open.length) closeModal(open[open.length - 1]);
+      else if (backStack.length) restoreRoute(backStack.pop());
+      syncBackEntry();
+    }
+
+    function switchView(viewName, track) {
+      if (track !== false && viewName !== state.activeView) rememberRoute();
       state.activeView = viewName;
+      appShell.dataset.view = viewName;
       if (viewName === 'settings') els.settingsLayout.removeAttribute('data-open');
       Object.keys(els.views).forEach(function (key) {
         els.views[key].classList.toggle('active', key === viewName);
@@ -514,9 +630,32 @@
       countdownTimer = window.setTimeout(refreshCountdownAtMidnight, Math.max(100, midnight.getTime() - Date.now()));
     }
 
+    function renderSubjectFilterChips(containerEl, activeValue) {
+      if (!containerEl) return activeValue;
+      var userSubjects = store.getSubjects();
+      var current = activeValue;
+      if (current !== '__ALL__' && userSubjects.indexOf(current) === -1) {
+        current = '__ALL__';
+      }
+      var allActive = current === '__ALL__';
+      var html = '<button type="button" class="chip' + (allActive ? ' active' : '') +
+        '" data-subject="__ALL__" aria-pressed="' + (allActive ? 'true' : 'false') + '">All</button>';
+      html += userSubjects
+        .map(function (subj) {
+          var active = subj === current;
+          return '<button type="button" class="chip' + (active ? ' active' : '') + '" data-subject="' +
+            escapeHtml(subj) + '" aria-pressed="' + (active ? 'true' : 'false') + '">' +
+            escapeHtml(subj) + '</button>';
+        })
+        .join('');
+      containerEl.innerHTML = html;
+      return current;
+    }
+
     function renderTimeline() {
       var todayISO = DateUtils.getTodayISO();
       renderExamCountdown(todayISO);
+      state.timelineSubject = renderSubjectFilterChips(els.timelineSubjectChips, state.timelineSubject);
       var prevISO = DateUtils.addDaysISO(state.selectedDate, -1);
       var nextISO = DateUtils.addDaysISO(state.selectedDate, 1);
 
@@ -543,6 +682,9 @@
         return;
       }
       var overdue = store.getOverdueRevisions(todayISO);
+      if (state.timelineSubject !== '__ALL__') {
+        overdue = overdue.filter(function (it) { return it.entry.subject === state.timelineSubject; });
+      }
       if (overdue.length === 0) {
         els.overdueSection.classList.add('hidden');
         els.overdueContainer.innerHTML = '';
@@ -599,15 +741,29 @@
 
     function renderStudyLogSection() {
       var log = store.getStudyLogForDate(state.selectedDate);
-      els.studyLogCount.textContent =
-        log.totalEntries === 1
-          ? '1 topic · ' + log.totalQuestions + ' Qs'
-          : log.totalEntries + ' topics · ' + log.totalQuestions + ' Qs';
+      var groups = log.groups;
+      var totalEntries = log.totalEntries;
+      var totalQuestions = log.totalQuestions;
+      if (state.timelineSubject !== '__ALL__') {
+        groups = groups.filter(function (g) { return g.subject === state.timelineSubject; });
+        totalEntries = groups.reduce(function (s, g) { return s + g.entries.length; }, 0);
+        totalQuestions = groups.reduce(function (s, g) {
+          return s + g.entries.reduce(function (qSum, e) { return qSum + (e.questions || 0); }, 0);
+        }, 0);
+      }
 
-      if (log.totalEntries === 0) {
+      els.studyLogCount.textContent =
+        totalEntries === 1
+          ? '1 topic · ' + totalQuestions + ' Qs'
+          : totalEntries + ' topics · ' + totalQuestions + ' Qs';
+
+      if (totalEntries === 0) {
+        var emptyLabel = state.timelineSubject !== '__ALL__'
+          ? 'No ' + escapeHtml(state.timelineSubject) + ' topics logged on ' + escapeHtml(DateUtils.formatDDMMYYYY(state.selectedDate)) + '.'
+          : 'No topics logged on ' + escapeHtml(DateUtils.formatDDMMYYYY(state.selectedDate)) + '.';
         els.studyLogContainer.innerHTML =
           '<div class="empty-box empty-box-compact">' +
-          '<span>No topics logged on ' + escapeHtml(DateUtils.formatDDMMYYYY(state.selectedDate)) + '.</span>' +
+          '<span>' + emptyLabel + '</span>' +
           '<button type="button" class="btn btn-secondary btn-sm" id="btn-empty-add-study">+ Log Topic</button>' +
           '</div>';
         var emptyBtn = document.getElementById('btn-empty-add-study');
@@ -620,7 +776,7 @@
       }
 
       var html = '<div class="study-log-groups">';
-      log.groups.forEach(function (group) {
+      groups.forEach(function (group) {
         html += '<div class="study-group-card">';
         html += '<div class="study-group-header">';
         html += renderSubjectBadge(group.subject);
@@ -645,8 +801,13 @@
 
     function renderRevisionsDueSection() {
       var items = store.getRevisionsDueForDate(state.selectedDate);
+      if (state.timelineSubject !== '__ALL__') {
+        items = items.filter(function (it) { return it.entry.subject === state.timelineSubject; });
+      }
       var pendingCount = items.filter(function (it) { return !it.revision.completed; }).length;
       els.btnStartReview.classList.toggle('hidden', pendingCount === 0);
+      els.btnStartReview.textContent = state.selectedDate === DateUtils.getTodayISO()
+        ? 'Start today’s review' : 'Start review';
       var completedCount = items.length - pendingCount;
 
       els.revisionsDueCount.textContent = pendingCount + ' due';
@@ -720,6 +881,8 @@
           return { id: item.entry.id, stage: item.revision.label, dueDate: item.revision.dueDate };
         });
       state.reviewTotal = state.reviewQueue.length;
+      state.reviewCompleted = 0;
+      state.reviewSkipped = 0;
       if (state.reviewTotal === 0) return;
       state.reviewActionKey = null;
       renderFocusReview();
@@ -749,7 +912,7 @@
       if (!hasItem) {
         els.reviewContent.textContent = logReplaced
           ? 'The study log was replaced. Start a new session to review the current topics.'
-          : 'Session finished.';
+          : 'Session finished. ' + state.reviewCompleted + ' completed · ' + state.reviewSkipped + ' skipped';
         if (!els.modalReview.classList.contains('hidden')) {
           els.modalReview.querySelector('.focus-review-actions [data-close-modal]').focus();
         }
@@ -911,6 +1074,7 @@
 
     // ---------------- Topic Detail Modal ----------------
     function openDetailModal(entryId) {
+      if (!store.getEntryById(entryId)) return;
       state.detailEntryId = entryId;
       renderDetailModal(entryId);
       openModal(els.modalDetail);
@@ -1129,26 +1293,19 @@
 
       var visible = results.slice(0, state.searchLimit);
       var html = '';
-      visible.forEach(function (entry) {
-        html += '<article class="entry-card">';
-        html += '<div class="entry-card-top">';
-        html += '<div>';
-        html += renderSubjectBadge(entry.subject);
-        html += '<button type="button" class="entry-card-title-btn" data-open-detail="' + escapeHtml(entry.id) + '">' +
-          escapeHtml(entry.topic) + '</button>';
-        html += '<div class="entry-card-sub">' + entry.questions + ' Questions &middot; Studied: ' +
-          escapeHtml(DateUtils.formatDDMMYYYY(entry.studyDate)) + '</div>';
-        html += '</div>';
-        html += '<button type="button" class="text-btn" data-jump-date="' + escapeHtml(entry.studyDate) + '">Timeline &rarr;</button>';
-        html += '</div>';
-
-        html += '<div class="rev-mini-strip">';
-        entry.revisions.forEach(function (rev) {
-          html += '<span class="rev-mini-pill ' + (rev.completed ? 'done' : '') + '">' +
-            escapeHtml(rev.label) + ' ' + (rev.completed ? '&#10003;' : 'Pending') + '</span>';
-        });
-        html += '</div>';
-        html += '</article>';
+      visible.forEach(function (entry, index) {
+        var completed = entry.revisions.filter(function (revision) { return revision.completed; }).length;
+        var descriptionId = 'search-result-meta-' + index;
+        html += '<article class="entry-card search-result-card">' +
+          '<button type="button" class="entry-card-title-btn search-result-button" aria-label="' +
+          escapeHtml(entry.topic) + '" aria-describedby="' + descriptionId + '" data-open-detail="' + escapeHtml(entry.id) + '">' +
+          '<span class="search-result-heading"><strong>' + escapeHtml(entry.topic) + '</strong>' +
+          renderSubjectBadge(entry.subject) + '</span>' +
+          '<span class="search-result-meta" id="' + descriptionId + '">' + escapeHtml(entry.subject) +
+          ' · Studied ' + escapeHtml(DateUtils.formatDisplayDate(entry.studyDate)) +
+          ' · ' + entry.questions + ' questions · ' + completed + ' of ' + entry.revisions.length + ' stages done</span></button>' +
+          '<button type="button" class="text-btn search-result-timeline" data-jump-date="' +
+          escapeHtml(entry.studyDate) + '">Timeline &rarr;</button></article>';
       });
 
       if (results.length > visible.length) {
@@ -1168,10 +1325,25 @@
       });
     }
 
+    function syncStatsPeriodButtons() {
+      els.statsPeriodButtons.forEach(function (button) {
+        var active = button.dataset.statsPeriod === state.statsPeriod;
+        button.classList.toggle('active', active);
+        button.setAttribute('aria-pressed', String(active));
+      });
+    }
+
     function renderStats() {
       var focused = document.activeElement;
       var restoreOverviewFocus = false;
       var today = DateUtils.getTodayISO();
+      var chosenStatsFilter = renderSubjectFilterChips(
+        els.statsSubjectChips,
+        state.statsSubject === null ? '__ALL__' : state.statsSubject
+      );
+      if (chosenStatsFilter === '__ALL__') {
+        state.statsSubject = null;
+      }
       var showingSubject = state.statsSubject !== null;
       var subjectDetails = showingSubject ? store.getSubjectDetails(state.statsSubject, today) : null;
       if (showingSubject && !subjectDetails.stats) {
@@ -1552,16 +1724,25 @@
       if (!els.settingsSubjectsList) return;
       var subjects = store.getSubjects();
       els.settingsSubjectsList.innerHTML = subjects
-        .map(function (subj) {
+        .map(function (subj, idx) {
+          var upDisabled = idx === 0 ? ' disabled' : '';
+          var downDisabled = idx === subjects.length - 1 ? ' disabled' : '';
+          var upBtn = '<button type="button" class="subject-order-btn" data-move-subject-up="' + idx +
+            '" aria-label="Move ' + escapeHtml(subj) + ' up"' + upDisabled + '>&uarr;</button>';
+          var downBtn = '<button type="button" class="subject-order-btn" data-move-subject-down="' + idx +
+            '" aria-label="Move ' + escapeHtml(subj) + ' down"' + downDisabled + '>&darr;</button>';
           var removeBtn = subjects.length > 1
             ? '<button type="button" class="subject-tag-remove" data-remove-subject="' +
               escapeHtml(subj) + '" aria-label="Remove ' + escapeHtml(subj) + '">&times;</button>'
             : '';
           return (
-            '<span class="subject-tag-pill">' +
+            '<div class="subject-priority-row">' +
+            '<span class="subject-priority-rank">' + (idx + 1) + '.</span>' +
             renderSubjectBadge(subj) +
-            removeBtn +
-            '</span>'
+            '<div class="subject-priority-actions">' +
+            upBtn + downBtn + removeBtn +
+            '</div>' +
+            '</div>'
           );
         })
         .join('');
@@ -1683,7 +1864,8 @@
       });
     }
 
-    function openSettingsPage(page) {
+    function openSettingsPage(page, trigger) {
+      if (!els.settingsLayout.hasAttribute('data-open') || state.settingsPage !== page) rememberRoute(trigger);
       showSettingsPage(page);
       els.settingsLayout.setAttribute('data-open', '');
       var heading = document.getElementById('settings-' + page + '-title');
@@ -1749,12 +1931,23 @@
     // ---------------- Event Binding ----------------
     function bindEvents() {
       els.settingsButtons.forEach(function (button) {
-        button.addEventListener('click', function () { openSettingsPage(button.dataset.settingsPage); });
+        button.addEventListener('click', function () { openSettingsPage(button.dataset.settingsPage, button); });
       });
       els.btnAllSettings.addEventListener('click', function () {
-        els.settingsLayout.removeAttribute('data-open');
-        els.settingsLayout.querySelector('[aria-current="true"]').focus();
-        window.scrollTo(0, 0);
+        var route = backStack[backStack.length - 1];
+        if (route && route.view === 'settings' && !route.settingsOpen) {
+          goBackInApp();
+        } else {
+          els.settingsLayout.removeAttribute('data-open');
+          els.settingsLayout.querySelector('[aria-current="true"]').focus();
+          window.scrollTo(0, 0);
+        }
+      });
+      window.addEventListener('popstate', function () {
+        if (retiringBackEntry) {
+          retiringBackEntry = false;
+          syncBackEntry();
+        } else if (!(window.history.state && window.history.state.sscBack)) goBackInApp();
       });
 
       els.examDateForm.addEventListener('submit', function (event) {
@@ -1786,16 +1979,14 @@
       els.statsPeriodButtons.forEach(function (button) {
         button.addEventListener('click', function () {
           state.statsPeriod = button.dataset.statsPeriod;
-          els.statsPeriodButtons.forEach(function (item) {
-            item.classList.toggle('active', item === button);
-            item.setAttribute('aria-pressed', String(item === button));
-          });
+          syncStatsPeriodButtons();
           renderStats();
         });
       });
       els.statsContainer.addEventListener('click', function (event) {
         var button = event.target.closest('[data-stats-subject]');
         if (!button) return;
+        rememberRoute(button);
         state.statsSubject = button.dataset.statsSubject;
         state.subjectRecordsLimit = SUBJECT_RECORDS_PAGE_SIZE;
         els.subjectRecordSearch.value = '';
@@ -1806,11 +1997,16 @@
         els.subjectStatsTitle.focus({ preventScroll: true });
       });
       els.btnSubjectStatsBack.addEventListener('click', function () {
-        var subject = state.statsSubject;
-        state.statsSubject = null;
-        renderStats();
-        var button = findSubjectCard(subject);
-        (button || els.statsPeriodButtons[state.statsPeriod === 'week' ? 1 : 0]).focus();
+        var route = backStack[backStack.length - 1];
+        if (route && route.view === 'stats' && route.subject === null) {
+          goBackInApp();
+        } else {
+          var subject = state.statsSubject;
+          state.statsSubject = null;
+          renderStats();
+          var card = findSubjectCard(subject);
+          if (card) card.focus();
+        }
       });
       function applySubjectRecordControls() {
         state.subjectRecordsLimit = SUBJECT_RECORDS_PAGE_SIZE;
@@ -1861,6 +2057,7 @@
 
       els.btnReviewSkip.addEventListener('click', function () {
         if (!currentReviewAction()) return;
+        state.reviewSkipped += 1;
         state.reviewQueue.shift();
         renderFocusReview();
       });
@@ -1872,6 +2069,7 @@
           return revision.label === item.stage && revision.dueDate === item.dueDate && !revision.completed;
         }) : -1;
         if (revisionIndex !== -1) {
+          state.reviewCompleted += 1;
           store.toggleRevision(item.id, revisionIndex, true);
           return;
         }
@@ -2355,8 +2553,59 @@
         showToast('Default intervals loaded. Save intervals to apply them.');
       });
 
+      if (els.timelineSubjectChips) {
+        els.timelineSubjectChips.addEventListener('click', function (e) {
+          var chip = e.target.closest('.chip');
+          if (!chip) return;
+          var chosen = chip.dataset.subject;
+          state.timelineSubject = chosen;
+          renderTimeline();
+          var nextChip = els.timelineSubjectChips.querySelector('[data-subject="' + chosen.replace(/"/g, '\\"') + '"]');
+          if (nextChip) nextChip.focus();
+        });
+      }
+
+      if (els.statsSubjectChips) {
+        els.statsSubjectChips.addEventListener('click', function (e) {
+          var chip = e.target.closest('.chip');
+          if (!chip) return;
+          var chosen = chip.dataset.subject;
+          state.statsSubject = chosen === '__ALL__' ? null : chosen;
+          renderStats();
+          var nextChip = els.statsSubjectChips.querySelector('[data-subject="' + chosen.replace(/"/g, '\\"') + '"]');
+          if (nextChip) nextChip.focus();
+        });
+      }
+
       if (els.settingsSubjectsList) {
         els.settingsSubjectsList.addEventListener('click', function (e) {
+          var upBtn = e.target.closest('[data-move-subject-up]');
+          if (upBtn) {
+            var idx = parseInt(upBtn.dataset.moveSubjectUp, 10);
+            if (!isNaN(idx) && idx > 0) {
+              store.moveSubject(idx, idx - 1);
+              renderSettingsSubjects();
+              var nextFocus = els.settingsSubjectsList.querySelector('[data-move-subject-up="' + (idx - 1) + '"]') ||
+                els.settingsSubjectsList.querySelector('[data-move-subject-down="' + (idx - 1) + '"]');
+              if (nextFocus) nextFocus.focus();
+            }
+            return;
+          }
+
+          var downBtn = e.target.closest('[data-move-subject-down]');
+          if (downBtn) {
+            var dIdx = parseInt(downBtn.dataset.moveSubjectDown, 10);
+            var listLen = store.getSubjects().length;
+            if (!isNaN(dIdx) && dIdx < listLen - 1) {
+              store.moveSubject(dIdx, dIdx + 1);
+              renderSettingsSubjects();
+              var nextDown = els.settingsSubjectsList.querySelector('[data-move-subject-down="' + (dIdx + 1) + '"]') ||
+                els.settingsSubjectsList.querySelector('[data-move-subject-up="' + (dIdx + 1) + '"]');
+              if (nextDown) nextDown.focus();
+            }
+            return;
+          }
+
           var btn = e.target.closest('[data-remove-subject]');
           if (!btn) return;
           var target = btn.dataset.removeSubject;
@@ -2745,7 +2994,7 @@
       els.btnClearAllData.addEventListener('click', function () {
         openConfirmModal(
           'Clear All Study Data',
-          'This will permanently erase all study entries and reset intervals to defaults. A local recovery snapshot will be kept.',
+            'Clear the study log and reset revision intervals? You can restore the previous log from your local recovery snapshot. If Drive is connected, the cleared log will sync to the other devices on that backup.',
           'Clear All',
           function () {
             store.clearAllData();
@@ -2759,7 +3008,8 @@
       document.addEventListener('keydown', function (e) {
         if (isAnyModalOpen()) {
           if (e.key === 'Escape') {
-            closeAllModals();
+            var activeModals = getOpenModals();
+            closeModal(activeModals[activeModals.length - 1]);
             return;
           }
           if (e.key === 'Tab') {
@@ -2810,7 +3060,16 @@
 
     function init() {
       bindEvents();
+      if ('scrollRestoration' in window.history) window.history.scrollRestoration = 'manual';
       switchView('timeline');
+      document.querySelector('.skip-link').addEventListener('click', function (event) {
+        event.preventDefault();
+        document.getElementById('main-content').focus();
+      });
+      if (window.visualViewport) {
+        window.visualViewport.addEventListener('resize', sizeEntryEditor);
+        window.visualViewport.addEventListener('scroll', sizeEntryEditor);
+      }
       refreshCountdownAtMidnight();
       window.addEventListener('focus', refreshCountdownAtMidnight);
       document.addEventListener('visibilitychange', function () {
