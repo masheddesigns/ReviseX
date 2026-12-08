@@ -2,6 +2,13 @@
   'use strict';
 
   global.SSC_RELEASES = [
+    {"version":"1.3.0","build":15,"changes":[
+      "Today’s review and Log study are available at the top of Timeline. Search results are easier to open and scan on phones.",
+      "Browser Back closes dialogs and returns from Subject Details or Settings to the previous screen.",
+      "Add Study uses a full-screen editor on compact phones with a separate Save bar and keeps unfinished drafts when you go back.",
+      "Larger touch targets, clearer date hints, and reduced-motion support improve mobile accessibility.",
+      "Focus Sessions show how many revisions you completed and skipped."
+    ]},
     {"version":"1.3.0","build":14,"changes":[
       "Open a subject in Stats to see due, overdue, and upcoming revisions, this week’s activity, and topic records.",
       "Start a Focus Session for up to five topics in one subject. Today’s revisions come first, followed by the oldest overdue topics.",

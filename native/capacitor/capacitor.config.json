@@ -1,6 +1,5 @@
 {
   "appId": "com.ssc.revisiontracker",
   "appName": "SSC Smart Revision Tracker",
-  "webDir": "www",
-  "bundledWebRuntime": false
+  "webDir": "www"
 }
