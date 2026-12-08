@@ -2151,6 +2151,12 @@ body.dialog-open {
   }
 }
 
+@media (min-width: 741px) {
+  .desktop-add-btn {
+    display: inline-flex;
+  }
+}
+
 @media (min-width: 960px) {
   .app-shell {
     max-width: 1120px;
@@ -2158,14 +2164,6 @@ body.dialog-open {
 
   .bottom-nav {
     max-width: 1120px;
-  }
-
-  .fab {
-    display: none;
-  }
-
-  .desktop-add-btn {
-    display: inline-flex;
   }
 
   .settings-stack {
@@ -2534,7 +2532,7 @@ body.dialog-open {
   }
 }
 
-@media (max-width: 959px) {
+@media (max-width: 740px) {
   #btn-add-for-day,
   #btn-empty-add-study {
     display: none;
@@ -2704,13 +2702,19 @@ body.dialog-open {
   transform: scale(0.97);
 }
 
-@media (min-width: 640px) and (max-width: 959px) {
+@media (min-width: 741px) {
+  .fab {
+    display: none;
+  }
+}
+
+@media (min-width: 640px) and (max-width: 740px) {
   .fab {
     right: max(16px, calc(50% - 324px));
   }
 }
 
-@media (max-width: 959px) {
+@media (max-width: 740px) {
   .main-content {
     padding-bottom: calc(var(--nav-height) + var(--safe-bottom, 0px) + 80px);
   }
