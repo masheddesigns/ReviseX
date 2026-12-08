@@ -97,7 +97,6 @@
         </div>
         <div class="timeline-actions">
           <button type="button" class="btn btn-primary hidden" id="btn-start-review">Start today’s review</button>
-          <button type="button" class="btn btn-secondary timeline-quick-add" id="btn-fab-add">Log study</button>
         </div>
         <div class="exam-countdown hidden" id="exam-countdown"></div>
         <div class="date-today-row">
@@ -453,6 +452,15 @@
         </div>
       </section>
     </main>
+
+    <!-- Floating Add Study Entry Button (Mobile) -->
+    <button type="button" class="fab" id="btn-fab-add" aria-label="Add Study Entry">
+      <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <line x1="12" y1="5" x2="12" y2="19" />
+        <line x1="5" y1="12" x2="19" y2="12" />
+      </svg>
+      <span class="fab-label">Add Study</span>
+    </button>
 
     <!-- Bottom Navigation -->
     <nav class="bottom-nav" aria-label="Primary Navigation">

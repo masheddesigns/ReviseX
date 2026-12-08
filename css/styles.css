@@ -2150,7 +2150,7 @@ body.dialog-open {
     max-width: 1120px;
   }
 
-  .timeline-quick-add {
+  .fab {
     display: none;
   }
 
@@ -2523,12 +2523,6 @@ body.dialog-open {
 }
 
 @media (max-width: 740px) {
-  .app-shell[data-view="search"] .desktop-add-btn,
-  .app-shell[data-view="stats"] .desktop-add-btn {
-    display: inline-flex;
-    min-height: 48px;
-  }
-
   #btn-add-for-day,
   #btn-empty-add-study,
   .search-result-timeline {
@@ -2668,4 +2662,39 @@ body.dialog-open {
 .subject-order-btn:disabled {
   opacity: 0.3;
   cursor: default;
+}
+
+/* ---------------- Floating Action Button (Mobile) ---------------- */
+.fab {
+  position: fixed;
+  right: max(16px, calc(50% - 264px));
+  bottom: calc(var(--nav-height) + var(--safe-bottom, 0px) + 14px);
+  z-index: 35;
+  height: 48px;
+  padding: 0 18px;
+  border-radius: 999px;
+  border: none;
+  background: var(--accent);
+  color: #ffffff;
+  font-size: 14px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  box-shadow: 0 8px 24px rgba(37, 99, 235, 0.45);
+  transition: background 0.15s, transform 0.12s;
+}
+
+.fab:hover {
+  background: var(--accent-hover);
+}
+
+.fab:active {
+  transform: scale(0.97);
+}
+
+@media (max-width: 959px) {
+  .main-content {
+    padding-bottom: calc(var(--nav-height) + var(--safe-bottom, 0px) + 80px);
+  }
 }
