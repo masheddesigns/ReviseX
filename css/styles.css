@@ -650,6 +650,8 @@ html {
   color: var(--green);
   font-size: 12px;
   font-weight: 700;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 /* Empty States */
@@ -702,6 +704,7 @@ html {
 }
 
 .nav-item {
+  position: relative;
   border: none;
   background: transparent;
   color: var(--text-muted);
@@ -712,11 +715,31 @@ html {
   gap: 3px;
   font-size: 11px;
   font-weight: 600;
-  transition: color 0.15s;
+  margin: 4px 6px;
+  border-radius: 10px;
+  transition: color 0.15s, background 0.15s;
+}
+
+.nav-item:hover {
+  color: var(--text);
+  background: rgba(148, 163, 184, 0.08);
 }
 
 .nav-item.active {
   color: var(--accent-text);
+  background: rgba(37, 99, 235, 0.14);
+}
+
+.nav-item.active::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 24px;
+  height: 3px;
+  border-radius: 999px;
+  background: var(--accent-text);
 }
 
 /* Search View */
@@ -765,23 +788,33 @@ html {
 .chip-group {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: 4px;
 }
 
 .chip {
-  padding: 6px 12px;
-  border-radius: 999px;
-  border: 1px solid var(--border);
-  background: var(--bg-card);
+  min-height: 36px;
+  padding: 6px 14px;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  background: transparent;
   color: var(--text-secondary);
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 600;
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition: background 0.15s, color 0.15s, border-color 0.15s, box-shadow 0.15s;
+}
+
+.chip:hover:not(.active) {
+  background: rgba(148, 163, 184, 0.1);
+  color: var(--text);
 }
 
 .chip.active {
-  border-color: var(--accent);
-  background: var(--accent-soft);
-  color: #93c5fd;
+  border-color: transparent;
+  background: var(--accent);
+  color: #ffffff;
+  box-shadow: 0 2px 8px rgba(37, 99, 235, 0.35);
 }
 
 .search-date-row {
@@ -2313,6 +2346,12 @@ body.dialog-open {
 }
 
 .stats-period {
+  display: inline-flex;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 4px;
+  gap: 4px;
   margin-bottom: 16px;
 }
 
@@ -2465,7 +2504,6 @@ body.dialog-open {
   .subject-tag-remove,
   .interval-remove-btn,
   .date-nav-arrow,
-  .chip,
   .timeline-section .text-btn,
   .settings-back,
   .subject-stats-back,
@@ -2548,15 +2586,32 @@ body.dialog-open {
 /* ---------------- Subject Priority Order & Quick Filter Chips ---------------- */
 .timeline-filter-bar,
 .stats-filter-bar {
-  margin-bottom: 12px;
+  margin-bottom: 14px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 4px;
   overflow-x: auto;
+  scrollbar-width: none;
   -webkit-overflow-scrolling: touch;
+}
+
+.timeline-filter-bar::-webkit-scrollbar,
+.stats-filter-bar::-webkit-scrollbar {
+  display: none;
 }
 
 .timeline-filter-bar .chip-group,
 .stats-filter-bar .chip-group {
   flex-wrap: nowrap;
-  padding-bottom: 2px;
+  gap: 4px;
+}
+
+#search-subject-chips {
+  background: var(--bg-input);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 4px;
 }
 
 .subject-tag-list {
