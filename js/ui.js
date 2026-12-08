@@ -111,6 +111,7 @@
       reviewActionKey: null,
       overdueLimit: 30,
       overdueExpanded: false,
+      completedExpanded: false,
       entryDrafts: loadSessionDrafts(),
       pendingDraftDate: null,
       lastFocusedElement: null,
@@ -823,47 +824,80 @@
         return;
       }
 
-      var html = '<div class="revision-list">';
-      items.forEach(function (item) {
+      function renderRevisionCardHtml(item) {
         var entry = item.entry;
         var rev = item.revision;
         var completed = rev.completed;
         var cardClass = completed ? 'revision-card is-completed' : 'revision-card';
-
-        html += '<article class="' + cardClass + '">';
-        html += '<div class="revision-card-top">';
-        html += '<div class="revision-card-info" data-open-detail="' + escapeHtml(entry.id) + '">';
-        html += '<div class="revision-badges">';
-        html += '<span class="rev-stage-badge">' + escapeHtml(rev.label) + '</span>';
-        html += renderSubjectBadge(entry.subject);
-        html += '</div>';
-        html += '<button type="button" class="revision-title-btn" data-open-detail="' + escapeHtml(entry.id) + '">' +
+        var card = '<article class="' + cardClass + '">';
+        card += '<div class="revision-card-top">';
+        card += '<div class="revision-card-info" data-open-detail="' + escapeHtml(entry.id) + '">';
+        card += '<div class="revision-badges">';
+        card += '<span class="rev-stage-badge">' + escapeHtml(rev.label) + '</span>';
+        card += renderSubjectBadge(entry.subject);
+        card += '</div>';
+        card += '<button type="button" class="revision-title-btn" data-open-detail="' + escapeHtml(entry.id) + '">' +
           escapeHtml(rev.label + ' - ' + entry.topic) + '</button>';
-        html += '<div class="revision-subtext">Original Study Date: ' +
+        card += '<div class="revision-subtext">Original Study Date: ' +
           escapeHtml(DateUtils.formatDDMMYYYY(entry.studyDate)) + ' &middot; ' +
           entry.questions + ' Questions</div>';
-        html += '</div>';
-        html += '</div>';
+        card += '</div>';
+        card += '</div>';
 
-        html += '<div class="revision-card-actions">';
+        card += '<div class="revision-card-actions">';
         if (completed) {
           var completedDate = store.getRevisionCompletionDate(rev);
           var completionNote = completedDate ? 'Completed on ' + DateUtils.formatDDMMYYYY(completedDate) : 'Completed';
-          html += '<span class="rev-completion-note">' + escapeHtml(completionNote) + '</span>';
-          html += '<div class="rev-actions-right">';
-          html += '<span class="rev-done-badge">&#10003; Completed</span>';
-          html += '<button type="button" class="btn-complete completed" data-toggle-rev="' +
+          card += '<span class="rev-completion-note">' + escapeHtml(completionNote) + '</span>';
+          card += '<div class="rev-actions-right">';
+          card += '<span class="rev-done-badge">&#10003; Completed</span>';
+          card += '<button type="button" class="btn-complete completed" data-toggle-rev="' +
             escapeHtml(entry.id) + '" data-rev-index="' + item.revisionIndex + '">Undo</button>';
-          html += '</div>';
+          card += '</div>';
         } else {
-          html += '<span class="rev-completion-note">Interval: +' + rev.intervalDays + (rev.intervalDays === 1 ? ' day' : ' days') + '</span>';
-          html += '<button type="button" class="btn-complete" data-toggle-rev="' +
+          card += '<span class="rev-completion-note">Interval: +' + rev.intervalDays + (rev.intervalDays === 1 ? ' day' : ' days') + '</span>';
+          card += '<button type="button" class="btn-complete" data-toggle-rev="' +
             escapeHtml(entry.id) + '" data-rev-index="' + item.revisionIndex + '">&#10003; Mark Completed</button>';
         }
+        card += '</div>';
+        card += '</article>';
+        return card;
+      }
+
+      var pendingItems = items.filter(function (it) { return !it.revision.completed; });
+      var completedItems = items.filter(function (it) { return it.revision.completed; });
+
+      var html = '';
+      if (pendingItems.length > 0) {
+        html += '<div class="revision-list">';
+        pendingItems.forEach(function (item) {
+          html += renderRevisionCardHtml(item);
+        });
         html += '</div>';
-        html += '</article>';
-      });
-      html += '</div>';
+      } else {
+        html += '<div class="empty-box empty-box-compact">' +
+          '<span>All ' + completedItems.length + ' revision' + (completedItems.length === 1 ? '' : 's') + ' completed!</span>' +
+          '</div>';
+      }
+
+      if (completedItems.length > 0) {
+        html += '<div class="completed-revs-section">';
+        html += '<div class="completed-revs-header">';
+        html += '<span class="completed-revs-title">Completed (' + completedItems.length + ')</span>';
+        html += '<button type="button" class="text-btn" id="btn-toggle-completed" aria-expanded="' +
+          (state.completedExpanded ? 'true' : 'false') + '">' +
+          (state.completedExpanded ? 'Hide' : 'Show') + '</button>';
+        html += '</div>';
+        if (state.completedExpanded) {
+          html += '<div class="revision-list">';
+          completedItems.forEach(function (item) {
+            html += renderRevisionCardHtml(item);
+          });
+          html += '</div>';
+        }
+        html += '</div>';
+      }
+
       els.revisionsDueContainer.innerHTML = html;
     }
 
@@ -2295,6 +2329,15 @@
         if (detailTrigger) {
           var id = detailTrigger.getAttribute('data-open-detail');
           openDetailModal(id);
+          return;
+        }
+
+        // Toggle Completed Revisions Group
+        if (e.target && e.target.id === 'btn-toggle-completed') {
+          state.completedExpanded = !state.completedExpanded;
+          renderRevisionsDueSection();
+          var toggleCompBtn = document.getElementById('btn-toggle-completed');
+          if (toggleCompBtn) toggleCompBtn.focus();
           return;
         }
 
