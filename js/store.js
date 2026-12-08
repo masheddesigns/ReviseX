@@ -1380,15 +1380,15 @@
         if (a.revision.completed !== b.revision.completed) {
           return a.revision.completed ? 1 : -1;
         }
-        if (a.revisionIndex !== b.revisionIndex) {
-          return a.revisionIndex - b.revisionIndex;
-        }
         var sA = orderedSubjects.indexOf(a.entry.subject);
         var sB = orderedSubjects.indexOf(b.entry.subject);
         if (sA === -1) sA = 999;
         if (sB === -1) sB = 999;
         var sDiff = sA - sB;
         if (sDiff !== 0) return sDiff;
+        if (a.revisionIndex !== b.revisionIndex) {
+          return a.revisionIndex - b.revisionIndex;
+        }
         return a.entry.topic.localeCompare(b.entry.topic);
       });
 
@@ -1397,6 +1397,7 @@
 
     function getOverdueRevisions(referenceTodayISO) {
       var today = referenceTodayISO || DateUtils.getTodayISO();
+      var orderedSubjects = getSubjects();
       var list = [];
       state.entries.forEach(function (entry) {
         if (!isActiveEntry(entry)) return;
@@ -1411,6 +1412,12 @@
         });
       });
       list.sort(function (a, b) {
+        var sA = orderedSubjects.indexOf(a.entry.subject);
+        var sB = orderedSubjects.indexOf(b.entry.subject);
+        if (sA === -1) sA = 999;
+        if (sB === -1) sB = 999;
+        var sDiff = sA - sB;
+        if (sDiff !== 0) return sDiff;
         if (a.revision.dueDate !== b.revision.dueDate) {
           return DateUtils.compareISO(a.revision.dueDate, b.revision.dueDate);
         }
