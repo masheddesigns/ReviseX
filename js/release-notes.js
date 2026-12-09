@@ -2,6 +2,12 @@
   'use strict';
 
   global.SSC_RELEASES = [
+    {"version":"1.4.0","build":25,"changes":[
+      "Redesigned Desktop workspace (>= 960px) and Mobile Timeline dashboard with live KPI cards, daily revision session banner, and a time-of-day animated sky backdrop (Morning, Noon, Evening, Night).",
+      "Added derived XP, Levels, Subject Mastery Tiers, Streak tracking, Achievements, a Progression modal, and XP/Achievement snackbar notifications.",
+      "Added support for multiple Exam Dates in Study setup with Calendar exam highlighting and an Exam Countdown pill.",
+      "Moved Jump to Today into the mobile date header row for quicker navigation."
+    ]},
     {"version":"1.3.0","build":15,"changes":[
       "Today’s review and Log study are available at the top of Timeline. Search results are easier to open and scan on phones.",
       "Browser Back closes dialogs and returns from Subject Details or Settings to the previous screen.",

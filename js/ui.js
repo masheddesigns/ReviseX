@@ -167,6 +167,29 @@
       revisionsDueContainer: document.getElementById('revisions-due-container'),
       btnStartReview: document.getElementById('btn-start-review'),
       examCountdown: document.getElementById('exam-countdown'),
+      btnTimelineNudge: document.getElementById('btn-timeline-nudge'),
+
+      sidebarItems: document.querySelectorAll('[data-sidebar-view]'),
+      btnSidebarCalendar: document.getElementById('btn-sidebar-calendar'),
+      btnSidebarProgression: document.getElementById('btn-sidebar-progression'),
+      desktopHeroDate: document.getElementById('desktop-hero-date'),
+      desktopHeroTitle: document.getElementById('desktop-hero-title'),
+      desktopTimelineHero: document.getElementById('desktop-timeline-hero'),
+      mobileTimelineHero: document.getElementById('mobile-timeline-hero'),
+      btnDesktopSync: document.getElementById('btn-desktop-sync'),
+      btnDesktopHeroAdd: document.getElementById('btn-desktop-hero-add'),
+      desktopKpiGrid: document.getElementById('desktop-kpi-grid'),
+      desktopSessionBanner: document.getElementById('desktop-session-banner'),
+      btnDesktopPrevDay: document.getElementById('btn-desktop-prev-day'),
+      btnDesktopPickDate: document.getElementById('btn-desktop-pick-date'),
+      btnDesktopNextDay: document.getElementById('btn-desktop-next-day'),
+      btnMobilePrevDay: document.getElementById('btn-mobile-prev-day'),
+      btnMobilePickDate: document.getElementById('btn-mobile-pick-date'),
+      btnMobileNextDay: document.getElementById('btn-mobile-next-day'),
+      mobileHeroTitle: document.getElementById('mobile-hero-title'),
+      btnMobileExamPill: document.getElementById('btn-mobile-exam-pill'),
+      mobileKpiGrid: document.getElementById('mobile-kpi-grid'),
+      mobileSessionBanner: document.getElementById('mobile-session-banner'),
       overdueSection: document.getElementById('overdue-section'),
       overdueCount: document.getElementById('overdue-count'),
       btnToggleOverdue: document.getElementById('btn-toggle-overdue'),
@@ -215,7 +238,9 @@
       settingsRemindersSummary: document.getElementById('settings-reminders-summary'),
       settingsBackupSummary: document.getElementById('settings-backup-summary'),
       settingsVersionSummary: document.getElementById('settings-version-summary'),
+      settingsExamsList: document.getElementById('settings-exams-list'),
       examDateForm: document.getElementById('exam-date-form'),
+      inputExamName: document.getElementById('input-exam-name'),
       inputExamDate: document.getElementById('input-exam-date'),
       btnClearExamDate: document.getElementById('btn-clear-exam-date'),
       releaseHistory: document.getElementById('release-history'),
@@ -292,6 +317,9 @@
       btnReviewSkip: document.getElementById('btn-review-skip'),
       btnReviewComplete: document.getElementById('btn-review-complete'),
 
+      modalProgression: document.getElementById('modal-progression'),
+      progressionModalBody: document.getElementById('progression-modal-body'),
+
       modalCalendar: document.getElementById('modal-calendar'),
       calendarMonthTitle: document.getElementById('calendar-month-title'),
       btnCalPrevMonth: document.getElementById('btn-cal-prev-month'),
@@ -320,13 +348,51 @@
     var modalTriggers = new Map();
     var appShell = document.querySelector('.app-shell');
 
-    function showToast(message) {
+    function showToast(message, variant) {
       els.toast.textContent = message;
-      els.toast.classList.remove('hidden');
+      els.toast.classList.remove('hidden', 'toast-xp', 'toast-celebrate');
+      if (variant === 'xp') els.toast.classList.add('toast-xp');
+      else if (variant === 'celebrate') els.toast.classList.add('toast-celebrate');
       if (toastTimer) clearTimeout(toastTimer);
       toastTimer = setTimeout(function () {
         els.toast.classList.add('hidden');
-      }, 2600);
+      }, variant === 'celebrate' ? 3600 : 2600);
+    }
+
+    function notifyProgressionDelta(prevGami, nextGami, baseMessage) {
+      if (!prevGami || !nextGami) {
+        if (baseMessage) showToast(baseMessage);
+        return;
+      }
+      var xpDelta = nextGami.totalXP - prevGami.totalXP;
+      var leveledUp = nextGami.level > prevGami.level;
+      var prevUnlocked = new Set(
+        (prevGami.achievements || []).filter(function (a) { return a.unlocked; }).map(function (a) { return a.id; })
+      );
+      var newlyUnlocked = (nextGami.achievements || []).filter(function (a) {
+        return a.unlocked && !prevUnlocked.has(a.id);
+      });
+      var streakExtended = nextGami.currentStreak > prevGami.currentStreak && nextGami.currentStreak >= 2;
+
+      if (leveledUp) {
+        var extra = newlyUnlocked.length ? ' · ' + newlyUnlocked[0].title : '';
+        showToast('Level Up! Lv ' + nextGami.level + ' · ' + nextGami.rank + extra + (xpDelta > 0 ? ' (+' + xpDelta + ' XP)' : ''), 'celebrate');
+        return;
+      }
+      if (newlyUnlocked.length > 0) {
+        var more = newlyUnlocked.length > 1 ? ' (+' + (newlyUnlocked.length - 1) + ' more)' : '';
+        showToast('Achievement: ' + newlyUnlocked[0].title + more + (xpDelta > 0 ? ' · +' + xpDelta + ' XP' : ''), 'celebrate');
+        return;
+      }
+      if (streakExtended && xpDelta > 0) {
+        showToast((baseMessage ? baseMessage + ' · ' : '') + '+' + xpDelta + ' XP · ' + nextGami.currentStreak + 'd streak!', 'xp');
+        return;
+      }
+      if (xpDelta > 0) {
+        showToast((baseMessage ? baseMessage + ' · ' : '') + '+' + xpDelta + ' XP', 'xp');
+        return;
+      }
+      if (baseMessage) showToast(baseMessage);
     }
 
     function getFocusableElements(container) {
@@ -447,6 +513,7 @@
         els.modalEntry,
         els.modalDetail,
         els.modalReview,
+        els.modalProgression,
         els.modalCalendar,
         els.modalGotoDate,
         els.modalConfirm
@@ -545,6 +612,17 @@
           btn.removeAttribute('aria-current');
         }
       });
+      if (els.sidebarItems) {
+        els.sidebarItems.forEach(function (btn) {
+          var isActive = btn.dataset.sidebarView === viewName;
+          btn.classList.toggle('active', isActive);
+          if (isActive) {
+            btn.setAttribute('aria-current', 'page');
+          } else {
+            btn.removeAttribute('aria-current');
+          }
+        });
+      }
 
       var subtitles = {
         timeline: 'Daily Timeline',
@@ -571,6 +649,7 @@
     }
 
     function renderActiveView() {
+      renderSidebarProgression();
       if (state.activeView === 'timeline') renderTimeline();
       else if (state.activeView === 'search') renderSearch();
       else if (state.activeView === 'stats') renderStats();
@@ -580,6 +659,7 @@
         renderDetailModal(state.detailEntryId);
       }
       if (!els.modalReview.classList.contains('hidden')) renderFocusReview();
+      if (els.modalProgression && !els.modalProgression.classList.contains('hidden')) renderProgressionModal();
     }
 
     // ---------------- Timeline View ----------------
@@ -610,14 +690,40 @@
       setSelectedDate(next, deltaDays > 0 ? 'left' : 'right');
     }
 
+    function getExamDatesList() {
+      var prefs = store.getStudyPreferences();
+      if (Array.isArray(prefs.examDates) && prefs.examDates.length > 0) {
+        return prefs.examDates;
+      }
+      if (prefs.examDate) {
+        return [{ id: 'exam_' + prefs.examDate, name: 'Exam', date: prefs.examDate }];
+      }
+      return [];
+    }
+
+    function getUpcomingExamSummary(todayISO) {
+      var list = getExamDatesList();
+      var upcoming = list.filter(function (item) {
+        return DateUtils.compareISO(item.date, todayISO) >= 0;
+      });
+      var next = upcoming[0] || null;
+      return {
+        next: next,
+        upcomingCount: upcoming.length,
+        daysToNext: next ? DateUtils.diffDaysISO(todayISO, next.date) : -1
+      };
+    }
+
     function renderExamCountdown(todayISO) {
-      var examDate = store.getStudyPreferences().examDate;
-      var daysToExam = examDate ? DateUtils.diffDaysISO(todayISO, examDate) : -1;
+      var info = getUpcomingExamSummary(todayISO);
+      var daysToExam = info.daysToNext;
       els.examCountdown.classList.toggle('hidden', daysToExam < 0);
-      if (daysToExam >= 0) {
-        els.examCountdown.textContent = daysToExam === 0
-          ? 'Exam day is today'
-          : (daysToExam === 1 ? '1 day' : daysToExam + ' days') + ' until your exam';
+      if (daysToExam >= 0 && info.next) {
+        var label = info.next.name && info.next.name !== 'Exam' ? info.next.name : 'your exam';
+        var extra = info.upcomingCount > 1 ? ' (+' + (info.upcomingCount - 1) + ' more)' : '';
+        els.examCountdown.textContent = (daysToExam === 0
+          ? 'Exam day is today: ' + label
+          : (daysToExam === 1 ? '1 day' : daysToExam + ' days') + ' until ' + label) + extra;
       }
     }
 
@@ -653,10 +759,276 @@
       return current;
     }
 
+    function renderTimelineNudge(todayISO) {
+      if (!els.btnTimelineNudge) return;
+      if (state.selectedDate !== todayISO) {
+        els.btnTimelineNudge.classList.add('hidden');
+        return;
+      }
+      var gami = store.getGamificationStats(todayISO);
+      var xpLeft = gami.nextLevelXP - gami.levelXP;
+      var streakText = gami.currentStreak > 0 ? gami.currentStreak + 'd' : '0d';
+      els.btnTimelineNudge.innerHTML =
+        '<span class="mobile-level-icon" aria-hidden="true">' +
+        '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
+        '<path d="M12 2l7 4v6c0 5-3.5 8.5-7 10-3.5-1.5-7-5-7-10V6l7-4z" />' +
+        '<path d="m9 12 2 2 4-4" /></svg></span>' +
+        '<span class="mobile-level-body">' +
+        '<span class="mobile-level-top">' +
+        '<span class="mobile-level-title">Lv ' + gami.level + ' &middot; ' + escapeHtml(gami.rank) + '</span>' +
+        '<span class="mobile-level-next">' + xpLeft + ' XP to Level ' + (gami.level + 1) + '</span>' +
+        '</span>' +
+        '<span class="progress-track mobile-level-track" aria-hidden="true">' +
+        '<span class="progress-fill" style="width:' + gami.progressPct + '%"></span></span>' +
+        '</span>' +
+        '<span class="mobile-streak-pill">' + escapeHtml(streakText) + ' &#128293;</span>';
+      els.btnTimelineNudge.classList.remove('hidden');
+    }
+
+    function formatDesktopHeroDate(iso) {
+      var d = DateUtils.parseISO(iso);
+      if (!d) return DateUtils.formatDisplayDate(iso);
+      var dt = new Date(d.year, d.month - 1, d.day);
+      return dt.toLocaleDateString(undefined, {
+        weekday: 'long',
+        day: 'numeric',
+        month: 'long',
+        year: 'numeric'
+      });
+    }
+
+    function renderSidebarProgression() {
+      if (!els.btnSidebarProgression) return;
+      var gami = store.getGamificationStats(DateUtils.getTodayISO());
+      var streakText = gami.currentStreak > 0
+        ? gami.currentStreak + '-day streak'
+        : 'Start your streak';
+      els.btnSidebarProgression.innerHTML =
+        '<span class="sidebar-level-kicker">LEVEL ' + gami.level + '</span>' +
+        '<span class="sidebar-level-rank">' + escapeHtml(gami.rank) + '</span>' +
+        '<span class="progress-track sidebar-level-track" aria-hidden="true">' +
+        '<span class="progress-fill" style="width:' + gami.progressPct + '%"></span></span>' +
+        '<span class="sidebar-level-meta">' + escapeHtml(streakText) + '</span>';
+    }
+
+    function renderDesktopTimelineSummary(todayISO) {
+      if (!els.desktopKpiGrid || !els.desktopSessionBanner) return;
+      var isToday = state.selectedDate === todayISO;
+      if (els.desktopHeroDate) {
+        els.desktopHeroDate.textContent = formatDesktopHeroDate(state.selectedDate);
+      }
+      if (els.desktopHeroTitle) {
+        els.desktopHeroTitle.textContent = isToday
+          ? 'Today\u2019s plan'
+          : DateUtils.formatDisplayDate(state.selectedDate);
+      }
+      if (els.btnDesktopPickDate) {
+        els.btnDesktopPickDate.textContent = isToday
+          ? 'Today'
+          : DateUtils.formatShortDate(state.selectedDate, false);
+      }
+
+      var allRevs = store.getRevisionsDueForDate(state.selectedDate);
+      var filteredRevs = state.timelineSubject === '__ALL__'
+        ? allRevs
+        : allRevs.filter(function (it) { return it.entry.subject === state.timelineSubject; });
+      var pendingRevs = filteredRevs.filter(function (it) { return !it.revision.completed; });
+      var completedRevsCount = filteredRevs.length - pendingRevs.length;
+      var totalRevsCount = filteredRevs.length;
+
+      var sessionXP = pendingRevs.reduce(function (sum, it) {
+        return sum + 10 + Math.min(it.revisionIndex || 0, 6) * 2;
+      }, 0);
+      var earnedRevsXP = filteredRevs.reduce(function (sum, it) {
+        return it.revision.completed ? sum + 10 + Math.min(it.revisionIndex || 0, 6) * 2 : sum;
+      }, 0);
+      var sessionPct = totalRevsCount > 0 ? Math.round((completedRevsCount / totalRevsCount) * 100) : 0;
+
+      var studyLog = store.getStudyLogForDate(state.selectedDate);
+      var studiedCount = state.timelineSubject === '__ALL__'
+        ? (studyLog.totalEntries || 0)
+        : (studyLog.groups || [])
+            .filter(function (g) { return g.subject === state.timelineSubject; })
+            .reduce(function (sum, g) { return sum + (g.entries ? g.entries.length : 0); }, 0);
+
+      var overdueAll = isToday ? store.getOverdueRevisions(todayISO) : [];
+      var overdueFiltered = state.timelineSubject === '__ALL__'
+        ? overdueAll
+        : overdueAll.filter(function (it) { return it.entry.subject === state.timelineSubject; });
+
+      var examInfo = getUpcomingExamSummary(todayISO);
+      renderMobileTimelineSummary(todayISO, isToday, pendingRevs.length, completedRevsCount, totalRevsCount, sessionXP, earnedRevsXP, overdueFiltered.length, examInfo);
+      var daysToExam = examInfo.daysToNext;
+      var examVal = daysToExam < 0 ? 'Not set' : (daysToExam === 0 ? 'Today!' : daysToExam + (daysToExam === 1 ? ' day' : ' days'));
+      var examSub = 'Set exam date';
+      if (examInfo.next) {
+        var nextName = examInfo.next.name && examInfo.next.name !== 'Exam' ? examInfo.next.name : 'Upcoming exam';
+        examSub = nextName + ' · ' + DateUtils.formatShortDate(examInfo.next.date, false) +
+          (examInfo.upcomingCount > 1 ? ' (+' + (examInfo.upcomingCount - 1) + ')' : '');
+      }
+
+      els.desktopKpiGrid.innerHTML =
+        '<div class="desktop-kpi-card">' +
+        '<div class="desktop-kpi-label">' + (isToday ? 'Due today' : 'Due on day') + '</div>' +
+        '<div class="desktop-kpi-value">' + pendingRevs.length + '</div>' +
+        '<div class="desktop-kpi-sub">' + completedRevsCount + ' completed</div>' +
+        '</div>' +
+        '<button type="button" class="desktop-kpi-card desktop-kpi-btn" data-kpi-action="exam">' +
+        '<span class="desktop-kpi-label">Exam countdown</span>' +
+        '<span class="desktop-kpi-value desktop-kpi-accent">' + escapeHtml(examVal) + '</span>' +
+        '<span class="desktop-kpi-sub">' + escapeHtml(examSub) + '</span>' +
+        '</button>' +
+        '<div class="desktop-kpi-card">' +
+        '<div class="desktop-kpi-label">' + (isToday ? 'Studied today' : 'Studied') + '</div>' +
+        '<div class="desktop-kpi-value">' + studiedCount + '</div>' +
+        '<div class="desktop-kpi-sub">' + (studiedCount === 1 ? 'Topic logged' : 'Topics logged') + '</div>' +
+        '</div>' +
+        '<button type="button" class="desktop-kpi-card desktop-kpi-btn" data-kpi-action="overdue">' +
+        '<span class="desktop-kpi-label">Overdue</span>' +
+        '<span class="desktop-kpi-value' + (overdueFiltered.length > 0 ? ' desktop-kpi-warn' : '') + '">' + overdueFiltered.length + '</span>' +
+        '<span class="desktop-kpi-sub">' + (overdueFiltered.length > 0 ? 'Needs attention' : 'All caught up') + '</span>' +
+        '</button>';
+
+      if (pendingRevs.length > 0) {
+        els.desktopSessionBanner.innerHTML =
+          '<div class="desktop-session-left">' +
+          '<div class="desktop-session-title">Your daily revision session</div>' +
+          '<div class="desktop-session-sub">' + pendingRevs.length + ' revision' + (pendingRevs.length === 1 ? '' : 's') +
+          ' remaining &middot; Earn up to ' + sessionXP + ' XP</div>' +
+          '<div class="progress-track desktop-session-track" aria-hidden="true">' +
+          '<span class="progress-fill" style="width:' + sessionPct + '%"></span></div>' +
+          '</div>' +
+          '<button type="button" class="btn btn-primary" id="btn-desktop-start-review">Start review &rarr;</button>';
+      } else if (totalRevsCount > 0) {
+        els.desktopSessionBanner.innerHTML =
+          '<div class="desktop-session-left">' +
+          '<div class="desktop-session-title">Daily revision session complete</div>' +
+          '<div class="desktop-session-sub">All ' + totalRevsCount + ' revision' + (totalRevsCount === 1 ? '' : 's') + ' completed!</div>' +
+          '<div class="progress-track desktop-session-track" aria-hidden="true">' +
+          '<span class="progress-fill" style="width:100%"></span></div>' +
+          '</div>' +
+          '<span class="mastered-pill">&#10003; All done</span>';
+      } else {
+        els.desktopSessionBanner.innerHTML =
+          '<div class="desktop-session-left">' +
+          '<div class="desktop-session-title">No revisions scheduled</div>' +
+          '<div class="desktop-session-sub">Log a new study topic to build your spaced revision queue.</div>' +
+          '</div>' +
+          '<button type="button" class="btn btn-primary" id="btn-desktop-banner-add">+ Log study</button>';
+      }
+    }
+
+    function renderMobileTimelineSummary(todayISO, isToday, pendingCount, completedCount, totalCount, sessionXP, earnedXP, overdueCount, examInfo) {
+      if (!els.mobileKpiGrid || !els.mobileSessionBanner) return;
+      var parsed = DateUtils.parseISO(state.selectedDate);
+      if (els.btnMobilePickDate && parsed) {
+        var dt = new Date(parsed.year, parsed.month - 1, parsed.day);
+        els.btnMobilePickDate.textContent = dt.toLocaleDateString(undefined, {
+          weekday: 'short',
+          day: '2-digit',
+          month: 'short',
+          year: 'numeric'
+        });
+      }
+      if (els.mobileHeroTitle) {
+        els.mobileHeroTitle.textContent = isToday
+          ? 'Today\u2019s Plan'
+          : DateUtils.formatDisplayDate(state.selectedDate);
+      }
+      if (els.btnMobileExamPill) {
+        if (examInfo && examInfo.daysToNext >= 0 && examInfo.next) {
+          var label = examInfo.next.name && examInfo.next.name !== 'Exam' ? examInfo.next.name : 'your exam';
+          var text = examInfo.daysToNext === 0
+            ? 'Exam day is today: ' + label
+            : (examInfo.daysToNext === 1 ? '1 day' : examInfo.daysToNext + ' days') + ' until ' + label;
+          els.btnMobileExamPill.innerHTML = '&#128197; ' + escapeHtml(text) + ' <span aria-hidden="true">&rsaquo;</span>';
+          els.btnMobileExamPill.classList.remove('hidden');
+        } else {
+          els.btnMobileExamPill.classList.add('hidden');
+        }
+      }
+
+      var gainXP = pendingCount > 0 ? sessionXP : earnedXP;
+      var gainLabel = pendingCount > 0 ? 'Potential XP' : 'Earned today';
+      els.mobileKpiGrid.innerHTML =
+        '<div class="mobile-kpi-card">' +
+        '<span class="mobile-kpi-icon kpi-blue" aria-hidden="true">&#9678;</span>' +
+        '<span class="mobile-kpi-val">' + pendingCount + '</span>' +
+        '<span class="mobile-kpi-lbl">' + (isToday ? 'Due today' : 'Due') + '</span>' +
+        '</div>' +
+        '<div class="mobile-kpi-card">' +
+        '<span class="mobile-kpi-icon kpi-green" aria-hidden="true">&#10003;</span>' +
+        '<span class="mobile-kpi-val">' + completedCount + '</span>' +
+        '<span class="mobile-kpi-lbl">Completed</span>' +
+        '</div>' +
+        '<button type="button" class="mobile-kpi-card mobile-kpi-btn" data-mobile-kpi="overdue">' +
+        '<span class="mobile-kpi-icon kpi-purple" aria-hidden="true">&#9776;</span>' +
+        '<span class="mobile-kpi-val">' + overdueCount + '</span>' +
+        '<span class="mobile-kpi-lbl">Overdue</span>' +
+        '</button>' +
+        '<div class="mobile-kpi-card">' +
+        '<span class="mobile-kpi-icon kpi-amber" aria-hidden="true">&#9889;</span>' +
+        '<span class="mobile-kpi-val">' + gainXP + ' XP</span>' +
+        '<span class="mobile-kpi-lbl">' + gainLabel + '</span>' +
+        '</div>';
+
+      if (pendingCount > 0) {
+        var minMins = Math.max(5, Math.round(pendingCount * 1.5));
+        var maxMins = Math.max(minMins + 5, Math.round(pendingCount * 2));
+        els.mobileSessionBanner.innerHTML =
+          '<div class="mobile-session-left">' +
+          '<span class="mobile-session-play" aria-hidden="true">&#9654;</span>' +
+          '<div>' +
+          '<div class="mobile-session-title">' + (isToday ? 'Start today\u2019s revision' : 'Start revision') + '</div>' +
+          '<div class="mobile-session-sub">' + pendingCount + ' revision' + (pendingCount === 1 ? '' : 's') +
+          ' &middot; &approx; ' + minMins + '&ndash;' + maxMins + ' min</div>' +
+          '</div>' +
+          '</div>' +
+          '<button type="button" class="btn btn-primary btn-sm" id="btn-mobile-start-review">Start Review &rarr;</button>';
+      } else if (totalCount > 0) {
+        els.mobileSessionBanner.innerHTML =
+          '<div class="mobile-session-left">' +
+          '<span class="mobile-session-play is-done" aria-hidden="true">&#10003;</span>' +
+          '<div>' +
+          '<div class="mobile-session-title">All caught up!</div>' +
+          '<div class="mobile-session-sub">' + totalCount + ' of ' + totalCount + ' revisions done</div>' +
+          '</div>' +
+          '</div>' +
+          '<span class="mastered-pill">&#10003; Done</span>';
+      } else {
+        els.mobileSessionBanner.innerHTML =
+          '<div class="mobile-session-left">' +
+          '<span class="mobile-session-play" aria-hidden="true">+</span>' +
+          '<div>' +
+          '<div class="mobile-session-title">No revisions due</div>' +
+          '<div class="mobile-session-sub">Log a topic to schedule spaced revisions</div>' +
+          '</div>' +
+          '</div>' +
+          '<button type="button" class="btn btn-primary btn-sm" id="btn-mobile-banner-add">+ Add Study</button>';
+      }
+    }
+
+    function getTimeOfDaySky(date) {
+      var hour = (date || new Date()).getHours();
+      if (hour >= 5 && hour < 12) return 'morning';
+      if (hour >= 12 && hour < 17) return 'noon';
+      if (hour >= 17 && hour < 20) return 'evening';
+      return 'night';
+    }
+
+    function updateHeroSkyTheme() {
+      var sky = getTimeOfDaySky(new Date());
+      if (els.desktopTimelineHero) els.desktopTimelineHero.setAttribute('data-sky', sky);
+      if (els.mobileTimelineHero) els.mobileTimelineHero.setAttribute('data-sky', sky);
+    }
+
     function renderTimeline() {
+      updateHeroSkyTheme();
       var todayISO = DateUtils.getTodayISO();
       renderExamCountdown(todayISO);
+      renderTimelineNudge(todayISO);
       state.timelineSubject = renderSubjectFilterChips(els.timelineSubjectChips, state.timelineSubject);
+      renderDesktopTimelineSummary(todayISO);
       var prevISO = DateUtils.addDaysISO(state.selectedDate, -1);
       var nextISO = DateUtils.addDaysISO(state.selectedDate, 1);
 
@@ -875,8 +1247,12 @@
         });
         html += '</div>';
       } else {
-        html += '<div class="empty-box empty-box-compact">' +
-          '<span>All ' + completedItems.length + ' revision' + (completedItems.length === 1 ? '' : 's') + ' completed!</span>' +
+        var isTodayClosure = state.selectedDate === DateUtils.getTodayISO();
+        html += '<div class="empty-box empty-box-compact daily-closure-box">' +
+          '<span class="daily-closure-check" aria-hidden="true">&#10003;</span> ' +
+          '<span>' + (isTodayClosure
+            ? 'All caught up for today &mdash; ' + completedItems.length + ' of ' + completedItems.length + ' revision' + (completedItems.length === 1 ? '' : 's') + ' completed!'
+            : 'All ' + completedItems.length + ' revision' + (completedItems.length === 1 ? '' : 's') + ' completed!') + '</span>' +
           '</div>';
       }
 
@@ -1144,8 +1520,11 @@
         ' <button type="button" class="text-btn" data-jump-date="' + escapeHtml(entry.studyDate) + '">View Day</button></div></div>';
       html += '</div>';
 
+      var isMasteredTopic = entry.revisions.length > 0 && completedCount === entry.revisions.length;
       html += '<div class="section-header"><div class="section-title-group"><h3 class="section-title">Revision Progress</h3>' +
-        '<span class="section-count">' + completedCount + ' / ' + entry.revisions.length + '</span></div></div>';
+        '<span class="section-count">' + completedCount + ' / ' + entry.revisions.length + '</span>' +
+        (isMasteredTopic ? '<span class="mastered-pill">&#10003; Mastered</span>' : '') +
+        '</div></div>';
 
       html += '<div class="detail-revisions-list">';
       entry.revisions.forEach(function (rev, idx) {
@@ -1190,6 +1569,11 @@
       var month = state.calendarMonth;
       var todayISO = DateUtils.getTodayISO();
       var activityMap = store.getDateActivityMap();
+      var examByDate = Object.create(null);
+      getExamDatesList().forEach(function (ex) {
+        if (!examByDate[ex.date]) examByDate[ex.date] = [];
+        examByDate[ex.date].push(ex.name || 'Exam');
+      });
 
       els.calendarMonthTitle.textContent = DateUtils.MONTH_NAMES_FULL[month - 1] + ' ' + year;
       var cells = DateUtils.getMonthGrid(year, month);
@@ -1204,6 +1588,8 @@
         var cls = ['cal-cell'];
         if (iso === todayISO) cls.push('is-today');
         if (iso === state.selectedDate) cls.push('is-selected');
+        var exams = examByDate[iso];
+        if (exams && exams.length) cls.push('is-exam');
 
         var act = activityMap[iso];
         var dots = '';
@@ -1212,8 +1598,12 @@
           if (act.duePending > 0) dots += '<i class="dot dot-pending"></i>';
           else if (act.dueCompleted > 0) dots += '<i class="dot dot-done"></i>';
         }
+        if (exams && exams.length) dots += '<i class="dot dot-exam"></i>';
 
-        html += '<button type="button" class="' + cls.join(' ') + '" data-cal-date="' + iso + '">';
+        var examNote = exams && exams.length ? ('Exam: ' + exams.join(', ')) : '';
+        var titleAttr = examNote ? ' title="' + escapeHtml(examNote) + '"' : '';
+        var ariaAttr = ' aria-label="' + escapeHtml(DateUtils.formatDisplayDate(iso) + (examNote ? ' — ' + examNote : '')) + '"';
+        html += '<button type="button" class="' + cls.join(' ') + '" data-cal-date="' + iso + '"' + titleAttr + ariaAttr + '>';
         html += '<span>' + dayNum + '</span>';
         html += '<span class="cal-dots">' + dots + '</span>';
         html += '</button>';
@@ -1402,9 +1792,116 @@
       }
     }
 
-    function renderStatsOverview() {
-      var stats = store.getStats(DateUtils.getTodayISO());
+    function renderProgressionModal() {
+      var today = DateUtils.getTodayISO();
+      var gami = store.getGamificationStats(today);
+      var consistencyPct = Math.round((gami.activeDays30 / 30) * 100);
       var html = '';
+
+      html += '<div class="prog-section">';
+      html += '<div class="gami-top">';
+      html += '<div class="gami-level-group">';
+      html += '<span class="gami-level-badge">Level ' + gami.level + ' &middot; ' + escapeHtml(gami.rank) + '</span>';
+      html += '<span class="gami-xp-total">' + gami.totalXP + ' XP</span>';
+      html += '</div>';
+      html += '<span class="momentum-pill momentum-' + escapeHtml(gami.momentum.id) + '">' + escapeHtml(gami.momentum.label) + '</span>';
+      html += '</div>';
+      html += '<div class="progress-track gami-progress-track" aria-hidden="true">' +
+        '<span class="progress-fill" style="width:' + gami.progressPct + '%"></span></div>';
+      html += '<div class="gami-sub">';
+      html += '<span>' + (gami.nextLevelXP - gami.levelXP) + ' XP to Level ' + (gami.level + 1) + '</span>';
+      html += '<span>' + (gami.nextRank
+        ? gami.levelsToNextRank + (gami.levelsToNextRank === 1 ? ' level' : ' levels') + ' to ' + escapeHtml(gami.nextRank)
+        : 'Top rank reached') + '</span>';
+      html += '</div>';
+      html += '<p class="prog-hint">' + escapeHtml(gami.momentum.hint) + '</p>';
+      html += '</div>';
+
+      html += '<div class="prog-section">';
+      html += '<h3 class="panel-title">XP Breakdown</h3>';
+      html += '<div class="xp-breakdown-list">';
+      html += '<div class="xp-breakdown-row"><span>Topics logged (' + gami.totalTopics + ' &times; 20 XP)</span><strong>+' + gami.xpBreakdown.topicsXP + ' XP</strong></div>';
+      html += '<div class="xp-breakdown-row"><span>Questions solved (' + gami.totalQuestions + ' Qs)</span><strong>+' + gami.xpBreakdown.questionsXP + ' XP</strong></div>';
+      html += '<div class="xp-breakdown-row"><span>Spaced revisions (' + gami.completedRevisions + ' completed)</span><strong>+' + gami.xpBreakdown.revisionsXP + ' XP</strong></div>';
+      html += '<div class="xp-breakdown-row"><span>Topic mastery bonuses (' + gami.masteredTopics + ' &times; 50 XP)</span><strong>+' + gami.xpBreakdown.masteryXP + ' XP</strong></div>';
+      html += '</div>';
+      if (gami.dueTodayPendingCount > 0) {
+        html += '<p class="prog-nudge">Next quick win: Complete ' + gami.dueTodayPendingCount + ' due revision' +
+          (gami.dueTodayPendingCount === 1 ? '' : 's') + ' today for <strong>+' + gami.dueTodayXP + ' XP</strong>.</p>';
+      }
+      html += '</div>';
+
+      html += '<div class="prog-section">';
+      html += '<div class="section-header"><h3 class="panel-title">Streak &amp; 30-Day Consistency</h3>' +
+        '<span class="section-meta">' + consistencyPct + '% active</span></div>';
+      html += '<div class="streak-grid">';
+      html += '<div class="stat-card"><div class="stat-value">' + gami.currentStreak + 'd</div><div class="stat-label">Current Streak</div></div>';
+      html += '<div class="stat-card"><div class="stat-value">' + gami.bestStreak + 'd</div><div class="stat-label">Best Streak</div></div>';
+      html += '<div class="stat-card"><div class="stat-value">' + gami.activeDays30 + '/30</div><div class="stat-label">Last 30 Days</div></div>';
+      html += '<div class="stat-card"><div class="stat-value">' + gami.activeDays7 + '/7</div><div class="stat-label">Last 7 Days</div></div>';
+      html += '</div>';
+      html += '<div class="heatmap-strip" role="img" aria-label="Last 30 days activity: ' + gami.activeDays30 + ' of 30 active days">';
+      gami.activity30.forEach(function (day) {
+        var lvl = day.count === 0 ? 0 : (day.count >= 4 ? 3 : (day.count >= 2 ? 2 : 1));
+        var label = DateUtils.formatDisplayDate(day.iso) + ': ' + day.count + (day.count === 1 ? ' activity' : ' activities');
+        html += '<span class="heatmap-cell lvl-' + lvl + '" title="' + escapeHtml(label) + '"></span>';
+      });
+      html += '</div>';
+      html += '<p class="prog-hint">' + (gami.activeToday
+        ? 'Active today &#10003; Your streak is safe for today.'
+        : (gami.currentStreak > 0
+          ? 'Log 1 topic or complete 1 revision today to extend your ' + gami.currentStreak + '-day streak.'
+          : 'Log 1 topic or complete 1 revision today to start a new streak.')) + '</p>';
+      html += '</div>';
+
+      var achievements = gami.achievements || [];
+      var unlockedCount = achievements.filter(function (a) { return a.unlocked; }).length;
+      html += '<div class="prog-section">';
+      html += '<div class="section-header"><h3 class="panel-title">Achievements</h3>' +
+        '<span class="section-meta">' + unlockedCount + ' / ' + achievements.length + ' unlocked</span></div>';
+      html += '<div class="achievements-grid">';
+      achievements.forEach(function (ach) {
+        html += '<div class="achievement-pill' + (ach.unlocked ? ' is-unlocked' : '') + '">' +
+          '<span class="achievement-title">' + (ach.unlocked ? '&#10003; ' : '') + escapeHtml(ach.title) + '</span>' +
+          '<span class="achievement-desc">' + escapeHtml(ach.desc) + '</span>' +
+          '</div>';
+      });
+      html += '</div>';
+      html += '</div>';
+
+      els.progressionModalBody.innerHTML = html;
+    }
+
+    function openProgressionModal() {
+      renderProgressionModal();
+      openModal(els.modalProgression);
+    }
+
+    function renderStatsOverview() {
+      var today = DateUtils.getTodayISO();
+      var stats = store.getStats(today);
+      var gami = store.getGamificationStats(today);
+      var html = '';
+
+      html += '<button type="button" class="gami-card gami-card-btn" id="btn-open-progression" aria-label="View progression and streak details">';
+      html += '<span class="gami-top">';
+      html += '<span class="gami-level-group">';
+      html += '<span class="gami-level-badge">Level ' + gami.level + ' &middot; ' + escapeHtml(gami.rank) + '</span>';
+      html += '<span class="momentum-pill momentum-' + escapeHtml(gami.momentum.id) + '">' + escapeHtml(gami.momentum.label) + '</span>';
+      html += '<span class="gami-xp-total">' + gami.totalXP + ' XP</span>';
+      html += '</span>';
+      html += '<span class="gami-consistency">' +
+        '<span><strong>' + gami.activeDays30 + '</strong>/30 active days</span>' +
+        (gami.currentStreak > 0 ? ' &middot; <span><strong>' + gami.currentStreak + '</strong>d streak</span>' : '') +
+        '</span>';
+      html += '</span>';
+      html += '<span class="progress-track gami-progress-track" aria-hidden="true">' +
+        '<span class="progress-fill" style="width:' + gami.progressPct + '%"></span></span>';
+      html += '<span class="gami-sub">' +
+        '<span>' + gami.levelXP + ' / ' + gami.nextLevelXP + ' XP to Level ' + (gami.level + 1) + '</span>' +
+        '<span class="gami-sub-right">' + gami.masteredTopics + ' / ' + gami.totalTopics + ' mastered &middot; <span class="gami-details-link">Details &rsaquo;</span></span>' +
+        '</span>';
+      html += '</button>';
 
       html += '<div class="stats-grid">';
       html += '<div class="stat-card"><div class="stat-value">' + stats.totalTopics + '</div>' +
@@ -1425,8 +1922,9 @@
           ? (row.revisionsCompleted / row.revisionsTotal) * 100
           : 0;
         var percentage = pct > 0 && pct < 1 ? '&lt;1%' : (Math.floor(pct) + '%');
+        var tier = store.getSubjectMasteryTier(row.revisionsCompleted, row.revisionsTotal, row.topicsCount);
         var summaryId = 'subject-summary-' + index;
-        html += subjectCardStart(row.subject, summaryId);
+        html += subjectCardStart(row.subject, summaryId, tier);
         if (row.topicsCount === 0) {
           html += '<span id="' + summaryId + '" class="subject-overview-summary">No topics logged yet</span>';
         } else {
@@ -1448,10 +1946,14 @@
       els.statsContainer.innerHTML = html;
     }
 
-    function subjectCardStart(subject, summaryId) {
+    function subjectCardStart(subject, summaryId, tier) {
+      var tierHtml = tier && tier.id !== 'new'
+        ? '<span class="mastery-tier-badge tier-' + tier.id + '">' + escapeHtml(tier.label) + '</span>'
+        : '';
       return '<button type="button" class="subject-stat-card subject-stat-button" data-stats-subject="' +
         escapeHtml(subject) + '" aria-label="' + escapeHtml(subject) + ' details" aria-describedby="' + summaryId + '">' +
-        '<span class="subject-stat-top">' + renderSubjectBadge(subject) + '<span class="section-meta" aria-hidden="true">Details &rsaquo;</span></span>';
+        '<span class="subject-stat-top"><span class="subject-stat-badges">' + renderSubjectBadge(subject) + tierHtml +
+        '</span><span class="section-meta" aria-hidden="true">Details &rsaquo;</span></span>';
     }
 
     function formatWeekRange(review) {
@@ -1510,7 +2012,13 @@
       var week = detail.week;
       var ready = Math.min(detail.reviewItems.length, SUBJECT_REVIEW_LIMIT);
       var focused = document.activeElement;
-      els.subjectStatsTitle.textContent = state.statsSubject;
+      var tier = stats
+        ? store.getSubjectMasteryTier(stats.revisionsCompleted, stats.revisionsTotal, stats.topicsCount)
+        : null;
+      els.subjectStatsTitle.innerHTML = escapeHtml(state.statsSubject) +
+        (tier && tier.id !== 'new'
+          ? ' <span class="mastery-tier-badge tier-' + tier.id + '">' + escapeHtml(tier.label) + '</span>'
+          : '');
       renderSubjectMetrics(els.subjectWorkload, [
         [stats ? stats.dueTodayPending : 0, 'Due today'],
         [stats ? stats.overduePending : 0, 'Overdue'],
@@ -1558,8 +2066,10 @@
           next = due === 0 ? 'Due today' : (due < 0 ? 'Overdue · ' : 'Upcoming · ') + DateUtils.formatDisplayDate(date);
         }
         var entry = record.entry;
+        var isMastered = entry.revisions.length > 0 && record.completed === entry.revisions.length;
         return '<button type="button" class="subject-record" data-open-detail="' + escapeHtml(entry.id) + '">' +
           '<span class="subject-record-heading"><span class="subject-record-title">' + escapeHtml(entry.topic) + '</span>' +
+          (isMastered ? '<span class="mastered-pill">&#10003; Mastered</span>' : '') +
           '<span class="subject-record-date">Studied <time datetime="' + escapeHtml(entry.studyDate) + '">' +
           escapeHtml(DateUtils.formatDisplayDate(entry.studyDate)) + '</time></span></span>' +
           '<span class="subject-record-meta">' +
@@ -1729,10 +2239,12 @@
       if (!els.btnHeaderSync) return;
       if (!st || !st.connected) {
         els.btnHeaderSync.classList.add('hidden');
+        if (els.btnDesktopSync) els.btnDesktopSync.classList.add('hidden');
         if (els.syncStatusStrip) els.syncStatusStrip.classList.add('hidden');
         return;
       }
       els.btnHeaderSync.classList.remove('hidden');
+      if (els.btnDesktopSync) els.btnDesktopSync.classList.remove('hidden');
       if (els.syncStatusStrip) els.syncStatusStrip.classList.remove('hidden');
       var textMap = {
         synced: 'Synced',
@@ -1747,6 +2259,10 @@
       var label = textMap[st.status] || 'Drive';
       els.btnHeaderSync.textContent = label;
       els.btnHeaderSync.className = 'pill-btn sync-header-pill sync-pill-' + (st.status || 'idle');
+      if (els.btnDesktopSync) {
+        els.btnDesktopSync.textContent = label;
+        els.btnDesktopSync.className = 'pill-btn sync-header-pill sync-pill-' + (st.status || 'idle');
+      }
       if (els.btnStripSync) {
         els.btnStripSync.textContent = label;
         els.btnStripSync.className = 'pill-btn sync-strip-pill sync-pill-' + (st.status || 'idle');
@@ -1868,10 +2384,29 @@
     }
 
     function renderExamDateSetting() {
-      var date = store.getStudyPreferences().examDate;
-      var value = state.examDateDraft === null ? date : state.examDateDraft;
-      if (els.inputExamDate.value !== value) els.inputExamDate.value = value;
-      els.btnClearExamDate.classList.toggle('hidden', !date);
+      var list = getExamDatesList();
+      var todayISO = DateUtils.getTodayISO();
+      if (els.settingsExamsList) {
+        if (list.length === 0) {
+          els.settingsExamsList.innerHTML = '<div class="empty-box empty-box-compact">No exam dates added yet.</div>';
+        } else {
+          els.settingsExamsList.innerHTML = list.map(function (ex) {
+            var diff = DateUtils.diffDaysISO(todayISO, ex.date);
+            var badge = diff === 0 ? 'Today!' : (diff > 0 ? 'in ' + diff + (diff === 1 ? ' day' : ' days') : 'Passed');
+            return '<div class="exam-item-row">' +
+              '<div class="exam-item-info">' +
+              '<span class="exam-item-name">' + escapeHtml(ex.name || 'Exam') + '</span>' +
+              '<span class="exam-item-meta">' + escapeHtml(DateUtils.formatDisplayDate(ex.date)) + ' &middot; ' + escapeHtml(badge) + '</span>' +
+              '</div>' +
+              '<button type="button" class="subject-tag-remove" data-remove-exam-id="' + escapeHtml(ex.id) + '" aria-label="Remove ' + escapeHtml(ex.name || 'Exam') + '">&times;</button>' +
+              '</div>';
+          }).join('');
+        }
+      }
+      if (state.examDateDraft !== null && els.inputExamDate.value !== state.examDateDraft) {
+        els.inputExamDate.value = state.examDateDraft;
+      }
+      els.btnClearExamDate.classList.toggle('hidden', list.length === 0);
     }
 
     function renderSettingsSummaries() {
@@ -1986,27 +2521,51 @@
       els.examDateForm.addEventListener('submit', function (event) {
         event.preventDefault();
         var date = els.inputExamDate.value;
+        var name = els.inputExamName ? els.inputExamName.value.trim() : '';
         if (!DateUtils.parseISO(date) || DateUtils.compareISO(date, DateUtils.getTodayISO()) < 0) {
           showToast('Choose an exam date that is today or later.');
           els.inputExamDate.focus();
           return;
         }
-        store.updateStudyPreferences({ examDate: date }).then(function () {
-          if (state.examDateDraft === date) setSettingsDraft('examDateDraft', null);
+        var currentList = getExamDatesList().slice();
+        currentList.push({
+          id: 'exam_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6),
+          name: name || 'Exam',
+          date: date
+        });
+        store.updateStudyPreferences({ examDates: currentList }).then(function () {
+          setSettingsDraft('examDateDraft', null);
+          els.inputExamDate.value = '';
+          if (els.inputExamName) els.inputExamName.value = '';
           renderExamDateSetting();
-          showToast('Exam countdown saved');
+          renderActiveView();
+          showToast('Exam date added');
         }).catch(function () { showToast('Unable to save the exam date on this device'); });
       });
+      if (els.settingsExamsList) {
+        els.settingsExamsList.addEventListener('click', function (event) {
+          var removeBtn = event.target.closest('[data-remove-exam-id]');
+          if (!removeBtn) return;
+          var removeId = removeBtn.getAttribute('data-remove-exam-id');
+          var nextList = getExamDatesList().filter(function (ex) { return ex.id !== removeId; });
+          store.updateStudyPreferences({ examDates: nextList }).then(function () {
+            renderExamDateSetting();
+            renderActiveView();
+            showToast('Exam removed');
+          }).catch(function () { showToast('Unable to remove the exam date on this device'); });
+        });
+      }
       els.inputExamDate.addEventListener('input', function () {
         setSettingsDraft('examDateDraft', els.inputExamDate.value);
       });
       els.btnClearExamDate.addEventListener('click', function () {
         var draft = state.examDateDraft;
-        store.updateStudyPreferences({ examDate: '' }).then(function () {
+        store.updateStudyPreferences({ examDates: [] }).then(function () {
           if (state.examDateDraft === draft) setSettingsDraft('examDateDraft', null);
           renderExamDateSetting();
+          renderActiveView();
           els.inputExamDate.focus();
-        }).catch(function () { showToast('Unable to remove the exam date on this device'); });
+        }).catch(function () { showToast('Unable to remove the exam dates on this device'); });
       });
 
       els.statsPeriodButtons.forEach(function (button) {
@@ -2017,6 +2576,10 @@
         });
       });
       els.statsContainer.addEventListener('click', function (event) {
+        if (event.target.closest('#btn-open-progression')) {
+          openProgressionModal();
+          return;
+        }
         var button = event.target.closest('[data-stats-subject]');
         if (!button) return;
         rememberRoute(button);
@@ -2055,6 +2618,98 @@
         var next = els.subjectRecords.querySelectorAll('[data-open-detail]')[previousCount];
         (next || els.subjectStatsTitle).focus();
       });
+      if (els.btnTimelineNudge) {
+        els.btnTimelineNudge.addEventListener('click', openProgressionModal);
+      }
+      if (els.sidebarItems) {
+        els.sidebarItems.forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            var targetView = btn.dataset.sidebarView;
+            if (targetView === 'timeline') {
+              state.selectedDate = DateUtils.getTodayISO();
+            }
+            switchView(targetView);
+          });
+        });
+      }
+      if (els.btnSidebarCalendar) {
+        els.btnSidebarCalendar.addEventListener('click', openCalendarModal);
+      }
+      if (els.btnSidebarProgression) {
+        els.btnSidebarProgression.addEventListener('click', openProgressionModal);
+      }
+      if (els.btnDesktopHeroAdd) {
+        els.btnDesktopHeroAdd.addEventListener('click', function () { openAddEntryModal(); });
+      }
+      if (els.btnDesktopSync && els.btnHeaderSync) {
+        els.btnDesktopSync.addEventListener('click', function () { els.btnHeaderSync.click(); });
+      }
+      if (els.btnDesktopPrevDay) {
+        els.btnDesktopPrevDay.addEventListener('click', function () { shiftSelectedDate(-1); });
+      }
+      if (els.btnDesktopNextDay) {
+        els.btnDesktopNextDay.addEventListener('click', function () { shiftSelectedDate(1); });
+      }
+      if (els.btnDesktopPickDate) {
+        els.btnDesktopPickDate.addEventListener('click', function () { els.btnCenterDate.click(); });
+      }
+      if (els.desktopKpiGrid) {
+        els.desktopKpiGrid.addEventListener('click', function (e) {
+          var btn = e.target.closest('[data-kpi-action]');
+          if (!btn) return;
+          var action = btn.dataset.kpiAction;
+          if (action === 'exam') {
+            openSettingsPage('study', els.inputExamDate);
+          } else if (action === 'overdue' && els.overdueSection) {
+            if (!state.overdueExpanded && els.btnToggleOverdue) {
+              els.btnToggleOverdue.click();
+            }
+            els.overdueSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          }
+        });
+      }
+      if (els.btnMobilePrevDay) {
+        els.btnMobilePrevDay.addEventListener('click', function () { shiftSelectedDate(-1); });
+      }
+      if (els.btnMobileNextDay) {
+        els.btnMobileNextDay.addEventListener('click', function () { shiftSelectedDate(1); });
+      }
+      if (els.btnMobilePickDate) {
+        els.btnMobilePickDate.addEventListener('click', function () { els.btnCenterDate.click(); });
+      }
+      if (els.btnMobileExamPill) {
+        els.btnMobileExamPill.addEventListener('click', function () {
+          openSettingsPage('study', els.inputExamDate);
+        });
+      }
+      if (els.mobileKpiGrid) {
+        els.mobileKpiGrid.addEventListener('click', function (e) {
+          if (e.target.closest('[data-mobile-kpi="overdue"]') && els.overdueSection) {
+            if (!state.overdueExpanded && els.btnToggleOverdue) {
+              els.btnToggleOverdue.click();
+            }
+            els.overdueSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          }
+        });
+      }
+      if (els.mobileSessionBanner) {
+        els.mobileSessionBanner.addEventListener('click', function (e) {
+          if (e.target.closest('#btn-mobile-start-review') && els.btnStartReview) {
+            els.btnStartReview.click();
+          } else if (e.target.closest('#btn-mobile-banner-add')) {
+            openAddEntryModal();
+          }
+        });
+      }
+      if (els.desktopSessionBanner) {
+        els.desktopSessionBanner.addEventListener('click', function (e) {
+          if (e.target.closest('#btn-desktop-start-review') && els.btnStartReview) {
+            els.btnStartReview.click();
+          } else if (e.target.closest('#btn-desktop-banner-add')) {
+            openAddEntryModal();
+          }
+        });
+      }
       els.btnStartReview.addEventListener('click', function () {
         var items = store.getRevisionsDueForDate(state.selectedDate).filter(function (item) { return !item.revision.completed; });
         startFocusReview(items);
@@ -2102,8 +2757,10 @@
           return revision.label === item.stage && revision.dueDate === item.dueDate && !revision.completed;
         }) : -1;
         if (revisionIndex !== -1) {
+          var prevGamiReview = store.getGamificationStats();
           state.reviewCompleted += 1;
           store.toggleRevision(item.id, revisionIndex, true);
+          notifyProgressionDelta(prevGamiReview, store.getGamificationStats(), item.stage + ' completed');
           return;
         }
         renderFocusReview();
@@ -2250,11 +2907,12 @@
             store.updateEntry(entryId, payload);
             showToast('Study entry updated');
           } else {
+            var prevGamiAdd = store.getGamificationStats();
             store.addEntry(payload);
             delete state.entryDrafts[payload.studyDate];
             persistSessionDrafts();
             state.selectedDate = payload.studyDate;
-            showToast('Study entry saved & 7 revisions scheduled');
+            notifyProgressionDelta(prevGamiAdd, store.getGamificationStats(), 'Study entry saved');
           }
           closeModal(els.modalEntry);
           renderActiveView();
@@ -2289,8 +2947,14 @@
           var revIndex = parseInt(toggleBtn.getAttribute('data-rev-index'), 10);
           var containerEl = toggleBtn.closest('#detail-modal-body, #overdue-container, #revisions-due-container');
           try {
+            var prevGamiToggle = store.getGamificationStats();
             var updatedRev = store.toggleRevision(entryId, revIndex);
-            showToast(updatedRev.completed ? updatedRev.label + ' marked completed' : updatedRev.label + ' marked pending');
+            var revMsg = updatedRev.completed ? updatedRev.label + ' marked completed' : updatedRev.label + ' marked pending';
+            if (updatedRev.completed) {
+              notifyProgressionDelta(prevGamiToggle, store.getGamificationStats(), revMsg);
+            } else {
+              showToast(revMsg);
+            }
             if (containerEl) {
               var selector = '[data-toggle-rev="' + entryId + '"][data-rev-index="' + revIndex + '"]';
               var nextBtn = containerEl.querySelector(selector);
@@ -3112,10 +3776,18 @@
         window.visualViewport.addEventListener('resize', sizeEntryEditor);
         window.visualViewport.addEventListener('scroll', sizeEntryEditor);
       }
+      updateHeroSkyTheme();
+      setInterval(updateHeroSkyTheme, 60000);
       refreshCountdownAtMidnight();
-      window.addEventListener('focus', refreshCountdownAtMidnight);
+      window.addEventListener('focus', function () {
+        updateHeroSkyTheme();
+        refreshCountdownAtMidnight();
+      });
       document.addEventListener('visibilitychange', function () {
-        if (document.visibilityState === 'visible') refreshCountdownAtMidnight();
+        if (document.visibilityState === 'visible') {
+          updateHeroSkyTheme();
+          refreshCountdownAtMidnight();
+        }
       });
     }
 

@@ -250,13 +250,55 @@
     };
   }
 
+  function sanitizeExamDates(rawDates, legacyExamDate) {
+    var list = [];
+    var seen = Object.create(null);
+    if (Array.isArray(rawDates)) {
+      rawDates.forEach(function (item, idx) {
+        if (!item || typeof item !== 'object') return;
+        var date = DateUtils.parseISO(item.date) ? item.date.trim() : '';
+        if (!date) return;
+        var name = typeof item.name === 'string' && item.name.trim() ? item.name.trim().slice(0, 48) : 'Exam';
+        var key = date + '|' + name.toLowerCase();
+        if (seen[key]) return;
+        seen[key] = true;
+        list.push({
+          id: typeof item.id === 'string' && item.id ? item.id : ('exam_' + date + '_' + idx),
+          name: name,
+          date: date
+        });
+      });
+    }
+    if (list.length === 0 && DateUtils.parseISO(legacyExamDate)) {
+      var cleanDate = legacyExamDate.trim();
+      list.push({ id: 'exam_' + cleanDate, name: 'Exam', date: cleanDate });
+    }
+    list.sort(function (a, b) {
+      return DateUtils.compareISO(a.date, b.date) || a.name.localeCompare(b.name);
+    });
+    return list;
+  }
+
+  function pickPrimaryExamDate(examDates, todayISO) {
+    if (!Array.isArray(examDates) || examDates.length === 0) return '';
+    var today = todayISO || DateUtils.getTodayISO();
+    for (var i = 0; i < examDates.length; i += 1) {
+      if (DateUtils.compareISO(examDates[i].date, today) >= 0) return examDates[i].date;
+    }
+    return examDates[examDates.length - 1].date;
+  }
+
   function sanitizeStudyPreferences(raw) {
     if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+    var legacyDate = DateUtils.parseISO(raw.examDate) ? raw.examDate.trim() : '';
+    var examDates = sanitizeExamDates(raw.examDates, legacyDate);
+    var primaryDate = pickPrimaryExamDate(examDates) || legacyDate;
     return {
       pins: Array.isArray(raw.pins) ? Array.from(new Set(raw.pins.filter(function (id) {
         return typeof id === 'string' && id;
       }))) : [],
-      examDate: DateUtils.parseISO(raw.examDate) ? raw.examDate.trim() : '',
+      examDate: primaryDate,
+      examDates: examDates,
       updatedAt: Number.isFinite(Date.parse(raw.updatedAt)) ? new Date(raw.updatedAt).toISOString() : null
     };
   }
@@ -658,7 +700,7 @@
 
     function copyStudyPreferences(snapshot) {
       return sanitizeStudyPreferences(snapshot.meta.studyPreferences || legacyStudyPreferences) ||
-        { pins: [], examDate: '', updatedAt: null };
+        { pins: [], examDate: '', examDates: [], updatedAt: null };
     }
 
     function getStudyPreferences() {
@@ -677,7 +719,14 @@
       snapshot.meta = expected;
       function prepare(saved) {
         var current = sanitizeStudyPreferences(saved) || getStudyPreferences();
-        return stampStudyPreferences(sanitizeStudyPreferences(Object.assign({}, current, updates)), current);
+        var merged = Object.assign({}, current, updates);
+        if (Object.prototype.hasOwnProperty.call(updates, 'examDate') &&
+          !Object.prototype.hasOwnProperty.call(updates, 'examDates')) {
+          merged.examDates = updates.examDate
+            ? [{ id: 'exam_' + updates.examDate, name: 'Exam', date: updates.examDate }]
+            : [];
+        }
+        return stampStudyPreferences(sanitizeStudyPreferences(merged), current);
       }
       function readMirror() {
         var raw = storage.getItem(STORAGE_KEY);
@@ -1664,6 +1713,192 @@
       return review;
     }
 
+    function getSubjectMasteryTier(revisionsCompleted, revisionsTotal, topicsCount) {
+      if (!topicsCount || !revisionsTotal) return { id: 'new', label: 'New' };
+      var pct = (revisionsCompleted / revisionsTotal) * 100;
+      if (pct >= 80 && revisionsCompleted >= 10) return { id: 'mastered', label: 'Mastered' };
+      if (pct >= 50 && revisionsCompleted >= 5) return { id: 'strong', label: 'Strong' };
+      if (revisionsCompleted >= 1 || topicsCount >= 1) return { id: 'building', label: 'Building' };
+      return { id: 'starting', label: 'Starting' };
+    }
+
+    function getRankForLevel(level) {
+      if (level >= 13) return { title: 'Master', nextTitle: null, levelsToNext: 0 };
+      if (level >= 10) return { title: 'Exam-Ready', nextTitle: 'Master', levelsToNext: 13 - level };
+      if (level >= 7) return { title: 'Sharp', nextTitle: 'Exam-Ready', levelsToNext: 10 - level };
+      if (level >= 5) return { title: 'Consistent', nextTitle: 'Sharp', levelsToNext: 7 - level };
+      if (level >= 3) return { title: 'Momentum', nextTitle: 'Consistent', levelsToNext: 5 - level };
+      return { title: 'Foundation', nextTitle: 'Momentum', levelsToNext: 3 - level };
+    }
+
+    function getGamificationStats(referenceDate) {
+      var today = referenceDate || DateUtils.getTodayISO();
+      var start30 = DateUtils.addDaysISO(today, -29);
+      var start7 = DateUtils.addDaysISO(today, -6);
+      var entries = getEntries();
+      var topicsXP = entries.length * 20;
+      var totalQuestions = 0;
+      var completedRevisions = 0;
+      var revisionsXP = 0;
+      var masteryXP = 0;
+      var masteredTopics = 0;
+      var dueTodayPendingCount = 0;
+      var dueTodayXP = 0;
+      var activeDateCounts = new Map();
+      var subjectProgress = Object.create(null);
+
+      function bumpActivity(iso) {
+        if (!iso) return;
+        activeDateCounts.set(iso, (activeDateCounts.get(iso) || 0) + 1);
+      }
+
+      entries.forEach(function (entry) {
+        totalQuestions += entry.questions || 0;
+        if (entry.studyDate) bumpActivity(entry.studyDate);
+
+        if (!subjectProgress[entry.subject]) {
+          subjectProgress[entry.subject] = { topics: 0, total: 0, completed: 0 };
+        }
+        var sp = subjectProgress[entry.subject];
+        sp.topics += 1;
+
+        var revs = Array.isArray(entry.revisions) ? entry.revisions : [];
+        var completedInEntry = 0;
+        sp.total += revs.length;
+        revs.forEach(function (rev, idx) {
+          var stageXP = 10 + Math.min(idx, 6) * 2;
+          if (!rev.completed) {
+            if (rev.dueDate && DateUtils.compareISO(rev.dueDate, today) === 0) {
+              dueTodayPendingCount += 1;
+              dueTodayXP += stageXP;
+            }
+            return;
+          }
+          completedInEntry += 1;
+          completedRevisions += 1;
+          sp.completed += 1;
+          revisionsXP += stageXP;
+          bumpActivity(revisionCompletionDate(rev));
+        });
+        if (revs.length > 0 && completedInEntry === revs.length) {
+          masteredTopics += 1;
+          masteryXP += 50;
+        }
+      });
+
+      var questionsXP = Math.floor(totalQuestions / 5);
+      var totalXP = topicsXP + questionsXP + revisionsXP + masteryXP;
+
+      var level = 1;
+      var remainingXP = totalXP;
+      var nextLevelXP = 150;
+      while (remainingXP >= nextLevelXP) {
+        remainingXP -= nextLevelXP;
+        level += 1;
+        nextLevelXP = 150 + (level - 1) * 75;
+      }
+
+      var rankInfo = getRankForLevel(level);
+      var activeDays30 = 0;
+      var activeDays7 = 0;
+      var sortedDates = [];
+      activeDateCounts.forEach(function (_count, iso) {
+        sortedDates.push(iso);
+        if (DateUtils.compareISO(iso, start30) >= 0 && DateUtils.compareISO(iso, today) <= 0) {
+          activeDays30 += 1;
+        }
+        if (DateUtils.compareISO(iso, start7) >= 0 && DateUtils.compareISO(iso, today) <= 0) {
+          activeDays7 += 1;
+        }
+      });
+      sortedDates.sort(DateUtils.compareISO);
+
+      var bestStreak = 0;
+      var run = 0;
+      var prevDate = null;
+      sortedDates.forEach(function (iso) {
+        if (prevDate && DateUtils.diffDaysISO(prevDate, iso) === 1) {
+          run += 1;
+        } else {
+          run = 1;
+        }
+        if (run > bestStreak) bestStreak = run;
+        prevDate = iso;
+      });
+
+      var activeToday = activeDateCounts.has(today);
+      var currentStreak = 0;
+      var cursor = activeToday ? today : DateUtils.addDaysISO(today, -1);
+      while (activeDateCounts.has(cursor)) {
+        currentStreak += 1;
+        cursor = DateUtils.addDaysISO(cursor, -1);
+      }
+
+      var activity30 = [];
+      for (var d = 0; d < 30; d += 1) {
+        var iso = DateUtils.addDaysISO(start30, d);
+        activity30.push({ iso: iso, count: activeDateCounts.get(iso) || 0 });
+      }
+
+      var momentum;
+      if (activeDays7 >= 5 || (dueTodayPendingCount === 0 && activeToday)) {
+        momentum = { id: 'locked', label: 'Locked In', hint: 'Strong weekly rhythm — keep your steady pace.' };
+      } else if (activeDays7 >= 3) {
+        momentum = { id: 'steady', label: 'Steady', hint: 'Good consistency this week. Stay on schedule.' };
+      } else if (activeDays7 >= 1) {
+        momentum = { id: 'warming', label: 'Warming Up', hint: 'Building momentum — one review session adds up.' };
+      } else {
+        momentum = { id: 'fresh', label: 'Fresh Start', hint: 'One topic or revision gets momentum going today.' };
+      }
+
+      var hasMasteredSubject = Object.keys(subjectProgress).some(function (subj) {
+        var sp = subjectProgress[subj];
+        return getSubjectMasteryTier(sp.completed, sp.total, sp.topics).id === 'mastered';
+      });
+
+      var achievements = [
+        { id: 'first_topic', title: 'First Step', desc: 'Log 1 study topic', unlocked: entries.length >= 1 },
+        { id: 'streak_3', title: '3-Day Streak', desc: 'Stay active 3 days in a row', unlocked: bestStreak >= 3 },
+        { id: 'streak_7', title: '7-Day Streak', desc: 'Stay active 7 days in a row', unlocked: bestStreak >= 7 },
+        { id: 'rev_25', title: '25 Revisions', desc: 'Complete 25 spaced revisions', unlocked: completedRevisions >= 25 },
+        { id: 'rev_100', title: '100 Revisions', desc: 'Complete 100 spaced revisions', unlocked: completedRevisions >= 100 },
+        { id: 'q_500', title: '500 Questions', desc: 'Solve 500 questions', unlocked: totalQuestions >= 500 },
+        { id: 'first_mastery', title: 'First Mastery', desc: 'Complete all stages of 1 topic', unlocked: masteredTopics >= 1 },
+        { id: 'subject_mastered', title: 'Subject Mastered', desc: 'Reach Mastered tier in a subject', unlocked: hasMasteredSubject }
+      ];
+
+      return {
+        totalXP: totalXP,
+        level: level,
+        rank: rankInfo.title,
+        nextRank: rankInfo.nextTitle,
+        levelsToNextRank: rankInfo.levelsToNext,
+        levelXP: remainingXP,
+        nextLevelXP: nextLevelXP,
+        progressPct: nextLevelXP > 0 ? Math.min(100, Math.round((remainingXP / nextLevelXP) * 100)) : 0,
+        masteredTopics: masteredTopics,
+        totalTopics: entries.length,
+        totalQuestions: totalQuestions,
+        completedRevisions: completedRevisions,
+        xpBreakdown: {
+          topicsXP: topicsXP,
+          questionsXP: questionsXP,
+          revisionsXP: revisionsXP,
+          masteryXP: masteryXP
+        },
+        dueTodayPendingCount: dueTodayPendingCount,
+        dueTodayXP: dueTodayXP,
+        activeDays30: activeDays30,
+        activeDays7: activeDays7,
+        activeToday: activeToday,
+        currentStreak: currentStreak,
+        bestStreak: bestStreak,
+        activity30: activity30,
+        momentum: momentum,
+        achievements: achievements
+      };
+    }
+
     function getSubjectDetails(subject, referenceDate) {
       var today = referenceDate || DateUtils.getTodayISO();
       var entries = getEntries().filter(function (entry) { return entry.subject === subject; });
@@ -2429,6 +2664,8 @@
       getTopicSuggestions: getTopicSuggestions,
       getStats: getStats,
       getWeeklyReview: getWeeklyReview,
+      getGamificationStats: getGamificationStats,
+      getSubjectMasteryTier: getSubjectMasteryTier,
       getSubjectDetails: getSubjectDetails,
       filterSubjectRecords: filterSubjectRecords,
       getRevisionCompletionDate: revisionCompletionDate,
