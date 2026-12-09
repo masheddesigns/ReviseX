@@ -1,5 +1,5 @@
 var CACHE_PREFIX = 'ssc-revision-tracker-';
-var CACHE_NAME = CACHE_PREFIX + 'b25';
+var CACHE_NAME = CACHE_PREFIX + 'b26';
 var ASSETS = [
   './',
   './index.html',

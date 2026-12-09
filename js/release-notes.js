@@ -2,11 +2,41 @@
   'use strict';
 
   global.SSC_RELEASES = [
+    {"version":"1.4.0","build":26,"changes":[
+      "Restored missing release notes history for builds 16–24 in What’s New."
+    ]},
     {"version":"1.4.0","build":25,"changes":[
       "Redesigned Desktop workspace (>= 960px) and Mobile Timeline dashboard with live KPI cards, daily revision session banner, and a time-of-day animated sky backdrop (Morning, Noon, Evening, Night).",
       "Added derived XP, Levels, Subject Mastery Tiers, Streak tracking, Achievements, a Progression modal, and XP/Achievement snackbar notifications.",
       "Added support for multiple Exam Dates in Study setup with Calendar exam highlighting and an Exam Countdown pill.",
       "Moved Jump to Today into the mobile date header row for quicker navigation."
+    ]},
+    {"version":"1.3.0","build":24,"changes":[
+      "Compacted JSON export, recovery snapshot, and Google Drive backup payloads (~79% smaller)."
+    ]},
+    {"version":"1.3.0","build":23,"changes":[
+      "Restricted the Floating Action Button (FAB) to mobile viewports (<= 740px)."
+    ]},
+    {"version":"1.3.0","build":22,"changes":[
+      "Fixed UI/UX audit issues including responsive breakpoints, focus-visible outlines, touch targets, and FAB scope."
+    ]},
+    {"version":"1.3.0","build":21,"changes":[
+      "Synced release notes, web manifest, deployment docs, and Capacitor configuration."
+    ]},
+    {"version":"1.3.0","build":20,"changes":[
+      "Applied UI polish: 12px minimum typography, collapsible completed revisions, mobile Search Timeline link, and improved toast positioning."
+    ]},
+    {"version":"1.3.0","build":19,"changes":[
+      "Unified mobile Log Study and header Add Study actions into a single Floating Action Button."
+    ]},
+    {"version":"1.3.0","build":18,"changes":[
+      "Redesigned tab strips, bottom navigation active indicator, and segmented filter controls."
+    ]},
+    {"version":"1.3.0","build":17,"changes":[
+      "Fixed search result card row alignment."
+    ]},
+    {"version":"1.3.0","build":16,"changes":[
+      "Added subject priority reordering in Settings, quick-filter chips on Timeline & Stats, and priority-first sorting for Revisions Due and Overdue."
     ]},
     {"version":"1.3.0","build":15,"changes":[
       "Today’s review and Log study are available at the top of Timeline. Search results are easier to open and scan on phones.",
