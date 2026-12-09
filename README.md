@@ -2,7 +2,7 @@
 
 **Smart Revision Planner** — An offline-first spaced revision tracker for competitive exam preparation. Log what you study, schedule `R1–R7` revisions automatically, track XP & consistency, and see what needs attention by subject.
 
-[Open the app](https://masheddesigns.github.io/smart-revision-tracker/) · [Deployment and packaging](./DEPLOYMENT.md)
+[Open the app](https://masheddesigns.github.io/ReviseX/) · [Deployment and packaging](./DEPLOYMENT.md)
 
 ## What’s new in v1.4.0 · Build 30
 

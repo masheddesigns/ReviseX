@@ -1,5 +1,5 @@
 window.SSC_APP_INFO = {
   "version": "1.4.0",
-  "build": 30,
-  "updatedAt": "2026-12-09T16:34:32.446Z"
+  "build": 31,
+  "updatedAt": "2026-12-09T19:33:56.581Z"
 };
