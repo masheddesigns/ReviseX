@@ -2,6 +2,9 @@
   'use strict';
 
   global.SSC_RELEASES = [
+    {"version":"1.4.0","build":32,"changes":[
+      "Applied UI/UX Pro Max audit fixes: >=44px mobile hero touch targets, 2x2 KPI grid on narrow phones, wrapped level header, aria-hidden decorative SVGs, cleaner desktop view header, and collapsed empty install row."
+    ]},
     {"version":"1.4.0","build":30,"changes":[
       "Rebranded app to Revise X — Smart Revision Planner across UI, manifest, notifications, and native configs."
     ]},

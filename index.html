@@ -11,17 +11,17 @@
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="icon" type="image/svg+xml" href="icons/icon.svg" />
   <link rel="apple-touch-icon" href="icons/icon-192.png" />
-  <link rel="stylesheet" href="css/styles.css?b=30" />
-  <script defer src="js/version.js?b=30"></script>
-  <script defer src="js/release-notes.js?b=30"></script>
-  <script defer src="js/date-utils.js?b=30"></script>
-  <script defer src="js/idb-storage.js?b=30"></script>
-  <script defer src="js/store.js?b=30"></script>
-  <script defer src="js/config.local.js?b=30"></script>
-  <script defer src="js/sync-gdrive.js?b=30"></script>
-  <script defer src="js/notifications.js?b=30"></script>
-  <script defer src="js/ui.js?b=30"></script>
-  <script defer src="js/app.js?b=30"></script>
+  <link rel="stylesheet" href="css/styles.css?b=32" />
+  <script defer src="js/version.js?b=32"></script>
+  <script defer src="js/release-notes.js?b=32"></script>
+  <script defer src="js/date-utils.js?b=32"></script>
+  <script defer src="js/idb-storage.js?b=32"></script>
+  <script defer src="js/store.js?b=32"></script>
+  <script defer src="js/config.local.js?b=32"></script>
+  <script defer src="js/sync-gdrive.js?b=32"></script>
+  <script defer src="js/notifications.js?b=32"></script>
+  <script defer src="js/ui.js?b=32"></script>
+  <script defer src="js/app.js?b=32"></script>
   <script async defer src="https://accounts.google.com/gsi/client"></script>
 </head>
 <body>
@@ -30,7 +30,7 @@
     <aside class="desktop-sidebar" aria-label="Workspace Navigation">
       <div class="sidebar-brand">
         <span class="brand-mark" aria-hidden="true">
-          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20" />
             <path d="m9 10 2 2 4-4" />
           </svg>
@@ -93,7 +93,7 @@
     <header class="top-bar">
       <div class="brand">
         <span class="brand-mark" aria-hidden="true">
-          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20" />
             <path d="m9 10 2 2 4-4" />
           </svg>
@@ -108,13 +108,13 @@
         <button type="button" class="btn btn-primary btn-sm desktop-add-btn" id="btn-desktop-add">+ Add Study</button>
         <button type="button" class="pill-btn sync-header-pill hidden" id="btn-header-sync" title="Google Drive Backup Status">Synced</button>
         <button type="button" class="icon-btn" id="btn-go-to-date" aria-label="Go To Date" title="Go To Date (Day / Month / Year)">
-          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <circle cx="12" cy="12" r="9" />
             <path d="M12 7v5l3 2" />
           </svg>
         </button>
         <button type="button" class="icon-btn" id="btn-open-calendar" aria-label="Open Calendar" title="Monthly Calendar">
-          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <rect x="3" y="4" width="18" height="18" rx="2" ry="2" />
             <line x1="16" y1="2" x2="16" y2="6" />
             <line x1="8" y1="2" x2="8" y2="6" />
@@ -209,7 +209,7 @@
         <!-- Date Navigation Bar (Mobile / Tablet) -->
         <div class="date-nav-card" id="date-nav-card">
           <button type="button" class="date-nav-arrow" id="btn-prev-day" aria-label="05 Dec, previous day">
-            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <polyline points="15 18 9 12 15 6" />
             </svg>
             <span id="label-prev-day" class="arrow-date-label">05 Dec</span>
@@ -223,7 +223,7 @@
 
           <button type="button" class="date-nav-arrow date-nav-arrow-right" id="btn-next-day" aria-label="07 Dec, next day">
             <span id="label-next-day" class="arrow-date-label">07 Dec</span>
-            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <polyline points="9 18 15 12 9 6" />
             </svg>
           </button>
@@ -293,7 +293,7 @@
       <section class="view" id="view-search" aria-label="Search Study Entries">
         <div class="search-panel">
           <div class="search-input-wrap">
-            <svg class="search-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <svg class="search-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <circle cx="11" cy="11" r="8" />
               <line x1="21" y1="21" x2="16.65" y2="16.65" />
             </svg>
@@ -626,7 +626,7 @@
     <!-- Bottom Navigation -->
     <nav class="bottom-nav" aria-label="Primary Navigation">
       <button type="button" class="nav-item active" data-view="timeline" aria-current="page">
-        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <path d="M3 12h18" />
           <path d="M3 6h18" />
           <path d="M3 18h18" />
@@ -634,14 +634,14 @@
         <span>Timeline</span>
       </button>
       <button type="button" class="nav-item" data-view="search">
-        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <circle cx="11" cy="11" r="8" />
           <line x1="21" y1="21" x2="16.65" y2="16.65" />
         </svg>
         <span>Search</span>
       </button>
       <button type="button" class="nav-item" data-view="stats">
-        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <line x1="18" y1="20" x2="18" y2="10" />
           <line x1="12" y1="20" x2="12" y2="4" />
           <line x1="6" y1="20" x2="6" y2="14" />
@@ -649,7 +649,7 @@
         <span>Stats</span>
       </button>
       <button type="button" class="nav-item" data-view="settings">
-        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <circle cx="12" cy="12" r="3" />
           <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
         </svg>

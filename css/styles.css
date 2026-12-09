@@ -2319,6 +2319,17 @@ body.dialog-open {
     display: none;
   }
 
+  .top-bar .brand-mark,
+  .top-bar .brand-title {
+    display: none;
+  }
+
+  .top-bar .brand-subtitle {
+    font-size: 16px;
+    font-weight: 700;
+    color: var(--text);
+  }
+
   .main-content {
     padding: 24px 28px 36px;
   }
@@ -2593,6 +2604,10 @@ body.dialog-open {
 }
 
 .app-action-row .btn.hidden {
+  display: none;
+}
+
+.app-action-row:has(> .btn.hidden:only-child) {
   display: none;
 }
 
@@ -3706,7 +3721,7 @@ body.dialog-open {
 .mobile-hero-date-row {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
   width: 100%;
   flex-wrap: wrap;
 }
@@ -3723,12 +3738,17 @@ body.dialog-open {
   color: var(--text-secondary);
   font-size: 13px;
   font-weight: 600;
-  padding: 2px 4px;
-  border-radius: 6px;
+  min-height: 44px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
 }
 
 .mobile-hero-nav {
-  font-size: 16px;
+  min-width: 44px;
+  font-size: 18px;
   line-height: 1;
 }
 
@@ -3742,10 +3762,11 @@ body.dialog-open {
 
 .mobile-exam-pill {
   width: fit-content;
+  min-height: 40px;
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 5px 12px;
+  padding: 8px 14px;
   margin-top: 2px;
   border-radius: 999px;
   border: 1px solid var(--border-strong);
@@ -3782,9 +3803,10 @@ body.dialog-open {
 
 .mobile-level-top {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: 2px 8px;
 }
 
 .mobile-level-title {
@@ -3818,9 +3840,15 @@ body.dialog-open {
 
 .mobile-kpi-grid {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px;
   margin-bottom: 12px;
+}
+
+@media (min-width: 390px) {
+  .mobile-kpi-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
 }
 
 .mobile-kpi-card {
