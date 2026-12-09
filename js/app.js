@@ -1,6 +1,32 @@
 (function (global) {
   'use strict';
 
+  var deferredInstallPrompt = null;
+  var pwaUpdateAvailable = false;
+  var swRegistration = null;
+
+  function isStandaloneMode() {
+    return (
+      (global.matchMedia && global.matchMedia('(display-mode: standalone)').matches) ||
+      global.navigator.standalone === true
+    );
+  }
+
+  function notifyPwaState() {
+    global.dispatchEvent(new CustomEvent('ssc:pwa-state'));
+  }
+
+  global.addEventListener('beforeinstallprompt', function (event) {
+    event.preventDefault();
+    deferredInstallPrompt = event;
+    notifyPwaState();
+  });
+
+  global.addEventListener('appinstalled', function () {
+    deferredInstallPrompt = null;
+    notifyPwaState();
+  });
+
   function boot() {
     var store = global.SSCStoreFactory.createStore();
     var gdriveSync = global.SSCGDriveSyncFactory
@@ -64,6 +90,8 @@
     }
 
     function showUpdateSnackbar() {
+      pwaUpdateAvailable = true;
+      notifyPwaState();
       var bar = document.getElementById('update-snackbar');
       if (!bar) return;
 
@@ -74,6 +102,58 @@
         bar.classList.remove('hidden');
       }
     }
+
+    global.__SSC_PWA__ = {
+      canInstall: function () {
+        return Boolean(deferredInstallPrompt) && !isStandaloneMode();
+      },
+      isStandalone: isStandaloneMode,
+      promptInstall: function () {
+        if (!deferredInstallPrompt) return Promise.resolve({ outcome: 'unavailable' });
+        var promptEvent = deferredInstallPrompt;
+        deferredInstallPrompt = null;
+        return promptEvent.prompt().then(function () {
+          return promptEvent.userChoice;
+        }).finally(function () {
+          notifyPwaState();
+        });
+      },
+      isUpdateAvailable: function () {
+        return pwaUpdateAvailable;
+      },
+      applyUpdate: function () {
+        global.location.reload();
+      },
+      checkForUpdates: function () {
+        if (!navigator.onLine) {
+          return Promise.resolve({ status: 'offline' });
+        }
+        var currentBuild = global.SSC_APP_INFO && global.SSC_APP_INFO.build ? Number(global.SSC_APP_INFO.build) : 0;
+        var swCheck = swRegistration
+          ? swRegistration.update().then(function () {
+              if (swRegistration.waiting || swRegistration.installing) {
+                pwaUpdateAvailable = true;
+                notifyPwaState();
+              }
+            }).catch(function () {})
+          : Promise.resolve();
+        var versionCheck = fetch('./js/version.js?t=' + Date.now(), { cache: 'no-store' })
+          .then(function (res) {
+            return res.ok ? res.text() : '';
+          })
+          .then(function (text) {
+            var match = text.match(/"build"\s*:\s*(\d+)/);
+            if (match && Number(match[1]) > currentBuild) {
+              pwaUpdateAvailable = true;
+              notifyPwaState();
+            }
+          })
+          .catch(function () {});
+        return Promise.all([swCheck, versionCheck]).then(function () {
+          return { status: pwaUpdateAvailable ? 'update-available' : 'up-to-date' };
+        });
+      }
+    };
 
     bindUpdateSnackbarButtons();
 
@@ -93,6 +173,10 @@
       });
 
       navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).then(function (reg) {
+        swRegistration = reg;
+        if (reg.waiting && navigator.serviceWorker.controller) {
+          showUpdateSnackbar();
+        }
         if (navigator.onLine) {
           lastUpdateCheck = Date.now();
           reg.update().catch(function () {});

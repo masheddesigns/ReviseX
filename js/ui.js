@@ -284,6 +284,10 @@
       appVersionText: document.getElementById('app-version-text'),
       appBuildText: document.getElementById('app-build-text'),
       appUpdatedText: document.getElementById('app-updated-text'),
+      appUpdateStatus: document.getElementById('app-update-status'),
+      btnCheckUpdates: document.getElementById('btn-check-updates'),
+      installAppStatus: document.getElementById('install-app-status'),
+      btnInstallApp: document.getElementById('btn-install-app'),
 
       // Modals
       modalEntry: document.getElementById('modal-entry'),
@@ -2441,6 +2445,45 @@
       window.scrollTo(0, 0);
     }
 
+    function renderPwaControls() {
+      var info = window.SSC_APP_INFO;
+      var pwa = window.__SSC_PWA__;
+      var hasUpdate = pwa && typeof pwa.isUpdateAvailable === 'function' && pwa.isUpdateAvailable();
+      if (info && els.settingsVersionSummary) {
+        els.settingsVersionSummary.textContent = 'v' + info.version + ' · Build ' + info.build + (hasUpdate ? ' · Update available' : '');
+      }
+      if (els.appUpdateStatus && els.btnCheckUpdates) {
+        if (hasUpdate) {
+          els.appUpdateStatus.textContent = 'New update available! Tap Update Now to load the latest build.';
+          els.btnCheckUpdates.textContent = 'Update Now';
+          els.btnCheckUpdates.classList.remove('btn-secondary');
+          els.btnCheckUpdates.classList.add('btn-primary');
+        } else {
+          els.appUpdateStatus.textContent = 'Up to date on this device.';
+          els.btnCheckUpdates.textContent = 'Check for Updates';
+          els.btnCheckUpdates.classList.remove('btn-primary');
+          els.btnCheckUpdates.classList.add('btn-secondary');
+        }
+      }
+      if (els.installAppStatus && els.btnInstallApp) {
+        var standalone = pwa && typeof pwa.isStandalone === 'function' && pwa.isStandalone();
+        var canInstall = pwa && typeof pwa.canInstall === 'function' && pwa.canInstall();
+        if (standalone) {
+          els.installAppStatus.textContent = 'Installed as an app on this device.';
+          els.btnInstallApp.classList.add('hidden');
+        } else if (canInstall) {
+          els.installAppStatus.textContent = 'Install SSC Revision on your home screen for quick offline access.';
+          els.btnInstallApp.classList.remove('hidden');
+        } else if (/iphone|ipad|ipod/i.test(navigator.userAgent)) {
+          els.installAppStatus.textContent = 'In Safari, tap Share and choose Add to Home Screen to install on your phone.';
+          els.btnInstallApp.classList.add('hidden');
+        } else {
+          els.installAppStatus.textContent = 'Use your browser menu (Install app / Add to Home screen) to install on your phone.';
+          els.btnInstallApp.classList.add('hidden');
+        }
+      }
+    }
+
     function renderAppInfo() {
       var info = window.SSC_APP_INFO;
       if (!info) return;
@@ -2449,7 +2492,7 @@
       if (els.appUpdatedText) {
         els.appUpdatedText.textContent = info.updatedAt ? formatSyncTime(info.updatedAt) : '—';
       }
-      els.settingsVersionSummary.textContent = 'v' + info.version + ' · Build ' + info.build;
+      renderPwaControls();
       if (els.releaseHistory.childElementCount > 0) return;
 
       var releases = window.SSC_RELEASES || [];
@@ -3778,6 +3821,45 @@
       }
       updateHeroSkyTheme();
       setInterval(updateHeroSkyTheme, 60000);
+      renderPwaControls();
+      window.addEventListener('ssc:pwa-state', renderPwaControls);
+      if (els.btnCheckUpdates) {
+        els.btnCheckUpdates.addEventListener('click', function () {
+          var pwa = window.__SSC_PWA__;
+          if (!pwa) return;
+          if (pwa.isUpdateAvailable()) {
+            pwa.applyUpdate();
+            return;
+          }
+          els.btnCheckUpdates.disabled = true;
+          els.btnCheckUpdates.textContent = 'Checking...';
+          pwa.checkForUpdates().then(function (result) {
+            renderPwaControls();
+            if (result && result.status === 'update-available') {
+              showToast('New update available! Tap Update Now.', 'info');
+            } else if (result && result.status === 'offline') {
+              showToast('You are offline. Connect to check for updates.', 'info');
+            } else {
+              showToast('You are on the latest build.', 'success');
+            }
+          }).finally(function () {
+            els.btnCheckUpdates.disabled = false;
+            renderPwaControls();
+          });
+        });
+      }
+      if (els.btnInstallApp) {
+        els.btnInstallApp.addEventListener('click', function () {
+          var pwa = window.__SSC_PWA__;
+          if (!pwa || !pwa.canInstall()) return;
+          pwa.promptInstall().then(function (choice) {
+            if (choice && choice.outcome === 'accepted') {
+              showToast('Installing SSC Revision...', 'success');
+            }
+            renderPwaControls();
+          });
+        });
+      }
       refreshCountdownAtMidnight();
       window.addEventListener('focus', function () {
         updateHeroSkyTheme();

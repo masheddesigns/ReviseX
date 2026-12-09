@@ -11,17 +11,17 @@
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="icon" type="image/svg+xml" href="icons/icon.svg" />
   <link rel="apple-touch-icon" href="icons/icon-192.png" />
-  <link rel="stylesheet" href="css/styles.css?b=27" />
-  <script defer src="js/version.js?b=27"></script>
-  <script defer src="js/release-notes.js?b=27"></script>
-  <script defer src="js/date-utils.js?b=27"></script>
-  <script defer src="js/idb-storage.js?b=27"></script>
-  <script defer src="js/store.js?b=27"></script>
-  <script defer src="js/config.local.js?b=27"></script>
-  <script defer src="js/sync-gdrive.js?b=27"></script>
-  <script defer src="js/notifications.js?b=27"></script>
-  <script defer src="js/ui.js?b=27"></script>
-  <script defer src="js/app.js?b=27"></script>
+  <link rel="stylesheet" href="css/styles.css?b=28" />
+  <script defer src="js/version.js?b=28"></script>
+  <script defer src="js/release-notes.js?b=28"></script>
+  <script defer src="js/date-utils.js?b=28"></script>
+  <script defer src="js/idb-storage.js?b=28"></script>
+  <script defer src="js/store.js?b=28"></script>
+  <script defer src="js/config.local.js?b=28"></script>
+  <script defer src="js/sync-gdrive.js?b=28"></script>
+  <script defer src="js/notifications.js?b=28"></script>
+  <script defer src="js/ui.js?b=28"></script>
+  <script defer src="js/app.js?b=28"></script>
   <script async defer src="https://accounts.google.com/gsi/client"></script>
 </head>
 <body>
@@ -593,6 +593,17 @@
                     <span class="app-info-label">Last Updated</span>
                     <span class="app-info-value" id="app-updated-text">—</span>
                   </div>
+                </div>
+                <div class="app-action-row">
+                  <span class="field-hint" id="app-update-status">Up to date on this device.</span>
+                  <button type="button" class="btn btn-secondary" id="btn-check-updates">Check for Updates</button>
+                </div>
+              </div>
+              <div class="panel-card" id="install-app-card">
+                <h3 class="panel-title">Install on phone</h3>
+                <p class="field-hint" id="install-app-status">Install SSC Revision as an app on your home screen for quick offline access.</p>
+                <div class="app-action-row">
+                  <button type="button" class="btn btn-primary hidden" id="btn-install-app">Install App</button>
                 </div>
               </div>
               <div class="release-history" id="release-history"></div>

@@ -2,6 +2,9 @@
   'use strict';
 
   global.SSC_RELEASES = [
+    {"version":"1.4.0","build":28,"changes":[
+      "Added Install on phone and Check for Updates / Update Now controls in Settings → What’s New & About."
+    ]},
     {"version":"1.4.0","build":27,"changes":[
       "Fixed stale stylesheet/script caching on mobile devices by adding build cache-busting and Service Worker no-cache revalidation."
     ]},

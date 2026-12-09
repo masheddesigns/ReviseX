@@ -2578,6 +2578,24 @@ body.dialog-open {
   font-variant-numeric: tabular-nums;
 }
 
+.app-action-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.app-action-row .field-hint {
+  margin: 0;
+  flex: 1 1 180px;
+}
+
+.app-action-row .btn.hidden {
+  display: none;
+}
+
 /* Variable Intervals & Multiple Reminder Times */
 .interval-remove-btn {
   background: transparent;
