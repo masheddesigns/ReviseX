@@ -151,8 +151,8 @@ button {
 }
 
 .icon-btn {
-  width: 38px;
-  height: 38px;
+  width: 44px;
+  height: 44px;
   border-radius: 10px;
   border: 1px solid var(--border);
   background: var(--bg-elevated);
@@ -171,14 +171,23 @@ button {
 }
 
 .pill-btn {
-  height: 32px;
-  padding: 0 11px;
+  min-height: 36px;
+  padding: 6px 12px;
   border-radius: 999px;
   border: 1px solid rgba(59, 130, 246, 0.4);
   background: var(--accent-soft);
-  color: #93c5fd;
+  color: var(--accent-text);
   font-size: 12px;
   font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+@media (max-width: 740px) {
+  .pill-btn {
+    min-height: 40px;
+  }
 }
 
 .pill-btn:hover {
@@ -533,7 +542,6 @@ html {
 }
 
 .revision-card.is-completed {
-  opacity: 0.78;
   border-color: rgba(34, 197, 94, 0.25);
   background: rgba(22, 30, 46, 0.65);
 }
@@ -3029,8 +3037,8 @@ body.dialog-open {
   cursor: pointer;
   font-size: 15px;
   font-weight: 700;
-  min-width: 40px;
-  min-height: 40px;
+  min-width: 44px;
+  min-height: 44px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -3893,6 +3901,7 @@ body.dialog-open {
 
 .mobile-session-banner {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
@@ -3907,7 +3916,12 @@ body.dialog-open {
   display: flex;
   align-items: center;
   gap: 10px;
+  flex: 1 1 180px;
   min-width: 0;
+}
+
+.mobile-session-banner .btn {
+  flex-shrink: 0;
 }
 
 .mobile-session-play {

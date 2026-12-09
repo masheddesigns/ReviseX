@@ -2,6 +2,9 @@
   'use strict';
 
   global.SSC_RELEASES = [
+    {"version":"1.4.0","build":33,"changes":[
+      "Improved button touch targets (44px icon and reorder buttons, taller mobile pills), kept full contrast on completed cards, and added flex-wrap on the mobile session banner."
+    ]},
     {"version":"1.4.0","build":32,"changes":[
       "Applied UI/UX Pro Max audit fixes: >=44px mobile hero touch targets, 2x2 KPI grid on narrow phones, wrapped level header, aria-hidden decorative SVGs, cleaner desktop view header, and collapsed empty install row."
     ]},
