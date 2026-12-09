@@ -2,6 +2,9 @@
   'use strict';
 
   global.SSC_RELEASES = [
+    {"version":"1.4.0","build":30,"changes":[
+      "Rebranded app to Revise X — Smart Revision Planner across UI, manifest, notifications, and native configs."
+    ]},
     {"version":"1.4.0","build":29,"changes":[
       "Kept the Custom OAuth Client ID input blank by default unless a user saves a custom override."
     ]},

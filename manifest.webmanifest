@@ -1,7 +1,7 @@
 {
-  "name": "SSC Smart Revision Tracker",
-  "short_name": "SSC Revision",
-  "description": "Offline-first SSC study tracker with spaced revision, subject stats, Focus Sessions, and optional Google Drive backup.",
+  "name": "Revise X — Smart Revision Planner",
+  "short_name": "Revise X",
+  "description": "Revise X — Smart Revision Planner. Offline-first spaced revision tracker with subject stats, Focus Sessions, progression, and optional Google Drive backup.",
   "start_url": "./index.html",
   "display": "standalone",
   "background_color": "#0b0f17",

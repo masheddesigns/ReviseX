@@ -1,6 +1,6 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "SSC Smart Revision Tracker",
+  "productName": "Revise X",
   "version": "1.0.0",
   "identifier": "com.ssc.revisiontracker",
   "build": {
@@ -9,7 +9,7 @@
   "app": {
     "windows": [
       {
-        "title": "SSC Smart Revision Tracker",
+        "title": "Revise X — Smart Revision Planner",
         "width": 1024,
         "height": 760,
         "minWidth": 380,

@@ -2472,7 +2472,7 @@
           els.installAppStatus.textContent = 'Installed as an app on this device.';
           els.btnInstallApp.classList.add('hidden');
         } else if (canInstall) {
-          els.installAppStatus.textContent = 'Install SSC Revision on your home screen for quick offline access.';
+          els.installAppStatus.textContent = 'Install Revise X on your home screen for quick offline access.';
           els.btnInstallApp.classList.remove('hidden');
         } else if (/iphone|ipad|ipod/i.test(navigator.userAgent)) {
           els.installAppStatus.textContent = 'In Safari, tap Share and choose Add to Home Screen to install on your phone.';
@@ -3855,7 +3855,7 @@
           if (!pwa || !pwa.canInstall()) return;
           pwa.promptInstall().then(function (choice) {
             if (choice && choice.outcome === 'accepted') {
-              showToast('Installing SSC Revision...', 'success');
+              showToast('Installing Revise X...', 'success');
             }
             renderPwaControls();
           });

@@ -1,15 +1,16 @@
-# SSC Smart Revision Tracker
+# Revise X
 
-An offline-first study tracker for SSC exam preparation. Log what you study, schedule spaced revisions, and see what needs attention by subject.
+**Smart Revision Planner** — An offline-first spaced revision tracker for competitive exam preparation. Log what you study, schedule `R1–R7` revisions automatically, track XP & consistency, and see what needs attention by subject.
 
 [Open the app](https://masheddesigns.github.io/smart-revision-tracker/) · [Deployment and packaging](./DEPLOYMENT.md)
 
-## What’s new in v1.3.0 · Build 14
+## What’s new in v1.4.0 · Build 30
 
-- **Subject Details** shows due-today, overdue, and upcoming revisions alongside study days, questions logged, and revisions completed this week.
-- **Subject Focus Sessions** review up to five topics. Today’s revisions come first, followed by the oldest overdue, with one revision per topic.
-- **Topic records** can be searched, filtered by revision status, and sorted by study date, review priority, or title. Study dates distinguish repeated topic names.
-- **Backup and recovery** rebuild Subject Details from the restored study log. Replacing that log ends an open Focus Session, including across tabs.
+- **Rebranded to Revise X — Smart Revision Planner:** Updated app title, sidebar/header branding, PWA manifest, notifications, and native wrapper configs.
+- **Desktop Workspace & Mobile Dashboard:** Redesigned Desktop workspace (`>= 960px`) and Mobile Timeline dashboard with live KPI cards, daily revision session banner, `Jump to Today` in the mobile date header, and an animated **time-of-day sky & mountain backdrop** (Morning, Noon, Evening, Night).
+- **Progression, XP, Levels & Achievements:** Derived XP, Level progression, Subject Mastery Tiers, Streak tracking, a **Progression & Consistency** modal, and XP/Achievement snackbar notifications.
+- **Multiple Exam Dates & Calendar Highlights:** Configure multiple upcoming exam dates in **Study setup** with Exam Countdown pills and calendar exam-day indicators.
+- **Compact Backups (~79% Smaller) & PWA Controls:** Compacted JSON/Drive sync payloads, kept Custom OAuth Client ID blank unless overridden, and added **Install on phone** & **Check for Updates / Update Now** in **Settings → What’s New & About**.
 
 Open **Settings → What’s New & About** for the full version and build history.
 
@@ -17,22 +18,22 @@ Open **Settings → What’s New & About** for the full version and build histor
 
 ## Features
 
-- **Daily Timeline & Spaced Revision Scheduling:** Log topics with subject, question count, and original study date. Automatically schedules 7 revision stages (`R1–R7`, default `+1, +3, +7, +15, +30, +60, +120` days) with configurable intervals.
-- **Overdue Catch-Up Queue:** Collapsible **Overdue Revisions** section on Today's Timeline to catch up on missed revisions without losing your place.
-- **Search, Calendar & Stats:** Filter by topic, subject, or date (`DD-MM-YYYY`), browse monthly activity dots in the calendar modal, and track completion metrics in **Stats**.
-- **Study tools:** Start a Focus Session from Revisions Due, filter Search by pinned topics, set an optional exam countdown, and see this week’s activity in Weekly Review.
-- **Custom Subjects:** Add, remove, or reset up to 12 subjects in **Settings**.
-- **Settings and release history:** Preview changes to pending revisions in **Study setup** and find version and build notes in **What’s New & About**.
+- **Daily Timeline & Spaced Revision Scheduling:** Log topics with subject, question count, and original study date. Automatically schedules 7 revision stages (`R1–R7`, default `+1, +3, +7, +15, +30, +60, +120` days) with configurable intervals and a time-of-day animated sky backdrop on both desktop and mobile.
+- **Overdue Catch-Up Queue & Priority Sorting:** Collapsible **Overdue Revisions** section on Today's Timeline sorted by subject priority first, then revision stage.
+- **Focus Sessions & Subject Details:** Start a Focus Session from **Revisions Due** or inside **Subject Details** (up to 5 topics, today's revisions first followed by oldest overdue), with search, status filters, and sort controls.
+- **Progression, XP & Consistency:** Earn derived XP from logged topics, completed revisions, questions, and topic mastery; unlock achievements and track active study streaks without altering backup schema.
+- **Search, Calendar & Analytics:** Filter by topic, subject, pins, or date (`DD-MM-YYYY`), browse monthly activity and exam dates in the calendar modal, and inspect **Weekly Review** + per-subject completion metrics in **Stats / Analytics**.
+- **Custom Subjects & Multiple Exam Dates:** Add, remove, reorder priority, or reset up to 12 subjects and manage multiple exam countdown dates in **Settings → Study setup**.
 - **Offline-First Storage & Cross-Tab Sync:**
   - Primary storage in **IndexedDB** (`ssc_revision_tracker_db` v2, per-record `entries` + `meta` stores) with `localStorage` fallback.
   - Real-time cross-tab synchronization via `BroadcastChannel`.
-  - JSON backups include pins and the exam date. Import previews the replacement, validates revision stages, and saves a recovery snapshot (**Restore Previous Snapshot**).
+  - Compact JSON backups (~79% smaller) include pins and exam preferences. Import previews the replacement, validates revision stages, and saves a recovery snapshot (**Restore Previous Snapshot**).
 - **Client-Side Google Drive Backup:**
   - Zero-backend sync using Google Identity Services and each device's own file (`ssc-revision-device-<deviceId>.json`) in the hidden `appDataFolder` scope.
   - Syncs on app open, on tab focus, periodically (every 5 minutes), after edits (debounced), and on reconnect, with causal `resetEpoch` and per-revision conflict merging.
   - **Backup & recovery** shows the latest Drive backup, this browser’s last sync, devices with backups, and the last JSON export. Competing restores prompt you to choose which study log to keep.
-- **Daily Reminders:** Optional in-app/browser notification reminders when revisions are due today (requires HTTPS or installed PWA while open).
-- **Responsive layouts and keyboard support** include a compact mobile view, a two-column desktop Timeline, focus management in dialogs, and status announcements.
+- **Installable PWA, Updates & Reminders:** One-tap **Install on phone** & **Check for Updates / Update Now** in **Settings → What’s New & About**, plus optional daily reminder notifications.
+- **Responsive Layouts & Accessibility:** Dedicated Desktop sidebar workspace (`>= 960px`), mobile bottom-nav & FAB (`<= 740px`), keyboard navigation, focus management in dialogs, and `prefers-reduced-motion` support.
 
 ---
 

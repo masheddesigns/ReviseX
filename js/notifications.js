@@ -67,7 +67,7 @@
       }
 
       var title = isTest && pending.length === 0
-        ? 'SSC Revision Reminder (Test)'
+        ? 'Revise X Reminder (Test)'
         : pending.length + ' Revision' + (pending.length === 1 ? '' : 's') + ' Due Today';
       var body = pending.length > 0
         ? pending.slice(0, 3).map(function (it) { return it.revision.label + ': ' + it.entry.topic; }).join(', ') +
