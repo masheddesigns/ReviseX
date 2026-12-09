@@ -2,6 +2,9 @@
   'use strict';
 
   global.SSC_RELEASES = [
+    {"version":"1.4.0","build":29,"changes":[
+      "Kept the Custom OAuth Client ID input blank by default unless a user saves a custom override."
+    ]},
     {"version":"1.4.0","build":28,"changes":[
       "Added Install on phone and Check for Updates / Update Now controls in Settings → What’s New & About."
     ]},

@@ -2160,7 +2160,7 @@
       var st = gdriveSync.getStatus();
 
       if (els.inputGDriveClientId && document.activeElement !== els.inputGDriveClientId) {
-        els.inputGDriveClientId.value = state.clientIdDraft === null ? st.clientId || '' : state.clientIdDraft;
+        els.inputGDriveClientId.value = state.clientIdDraft === null ? st.customClientId || '' : state.clientIdDraft;
       }
       var configDetails = document.getElementById('gdrive-client-config');
       if (configDetails && !st.hasClientId) {
@@ -3524,9 +3524,10 @@
         if (els.btnSaveGDriveClientId) {
           els.btnSaveGDriveClientId.addEventListener('click', function () {
             setSettingsDraft('clientIdDraft', null);
-            gdriveSync.setClientId(els.inputGDriveClientId.value);
+            var val = els.inputGDriveClientId.value.trim();
+            gdriveSync.setClientId(val);
             renderGDriveStatus();
-            showToast('Google OAuth Client ID saved');
+            showToast(val ? 'Custom Google OAuth Client ID saved' : 'Custom Google OAuth Client ID cleared');
           });
         }
 

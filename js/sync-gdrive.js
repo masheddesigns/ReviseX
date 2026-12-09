@@ -91,12 +91,18 @@
       } catch (e) {}
     }
 
-    function getClientId() {
-      if (global.SSC_GDRIVE_CLIENT_ID) return String(global.SSC_GDRIVE_CLIENT_ID).trim();
+    function getCustomClientId() {
       try {
         var saved = global.localStorage && global.localStorage.getItem(CLIENT_ID_STORAGE_KEY);
         if (saved && saved.trim()) return saved.trim();
       } catch (e) {}
+      return '';
+    }
+
+    function getClientId() {
+      var custom = getCustomClientId();
+      if (custom) return custom;
+      if (global.SSC_GDRIVE_CLIENT_ID) return String(global.SSC_GDRIVE_CLIENT_ID).trim();
       return DEFAULT_CLIENT_ID;
     }
 
@@ -141,6 +147,7 @@
         connected: authState.connected,
         hasClientId: Boolean(getClientId()),
         clientId: getClientId(),
+        customClientId: getCustomClientId(),
         email: authState.email || '',
         status: statusState.status,
         message: statusState.message,
