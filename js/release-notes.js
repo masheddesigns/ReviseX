@@ -2,6 +2,9 @@
   'use strict';
 
   global.SSC_RELEASES = [
+    {"version":"1.4.0","build":27,"changes":[
+      "Fixed stale stylesheet/script caching on mobile devices by adding build cache-busting and Service Worker no-cache revalidation."
+    ]},
     {"version":"1.4.0","build":26,"changes":[
       "Restored missing release notes history for builds 16–24 in What’s New."
     ]},

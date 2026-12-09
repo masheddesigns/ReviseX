@@ -1,5 +1,5 @@
 var CACHE_PREFIX = 'ssc-revision-tracker-';
-var CACHE_NAME = CACHE_PREFIX + 'b26';
+var CACHE_NAME = CACHE_PREFIX + 'b27';
 var ASSETS = [
   './',
   './index.html',
@@ -27,7 +27,9 @@ ASSETS.forEach(function (rel) {
 self.addEventListener('install', function (event) {
   event.waitUntil(
     caches.open(CACHE_NAME).then(function (cache) {
-      return cache.addAll(ASSETS);
+      return cache.addAll(ASSETS.map(function (rel) {
+        return new Request(rel, { cache: 'reload' });
+      }));
     })
   );
   self.skipWaiting();
@@ -75,7 +77,7 @@ self.addEventListener('fetch', function (event) {
   // falls back to cache seamlessly when offline.
   event.respondWith(
     caches.open(CACHE_NAME).then(function (cache) {
-      return fetch(event.request)
+      return fetch(event.request, { cache: 'no-cache' })
         .then(function (response) {
           if (response && response.status === 200 && response.type === 'basic') {
             cache.put(event.request, response.clone());
