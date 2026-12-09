@@ -327,6 +327,8 @@
     var q = parseInt(entry.questions, 10);
     var questions = isNaN(q) || q < 0 ? 0 : q;
     var studyDate = entry.studyDate.trim();
+    var createdAt = entry.createdAt || new Date().toISOString();
+    var updatedAt = entry.updatedAt || createdAt;
     var revisions = [];
     if (Array.isArray(entry.revisions) && entry.revisions.length > 0) {
       revisions = entry.revisions.map(function (rev, idx) {
@@ -344,13 +346,13 @@
           completed: completed,
           completedAt: completed ? (rev.completedAt || null) : null,
           completedDate: completed ? (rev.completedDate || null) : null,
-          updatedAt: (rev && rev.updatedAt) || (completed ? rev.completedAt : null) || entry.updatedAt || null,
-          scheduleUpdatedAt: (rev && rev.scheduleUpdatedAt) || entry.updatedAt || null,
+          updatedAt: (rev && rev.updatedAt) || (completed ? rev.completedAt : null) || updatedAt || null,
+          scheduleUpdatedAt: (rev && rev.scheduleUpdatedAt) || updatedAt || null,
           completedUpdatedAt: (rev && rev.completedUpdatedAt) || (completed ? rev.completedAt : null) || null
         };
       });
     } else {
-      revisions = buildRevisions(studyDate, intervals, null, entry.updatedAt || null);
+      revisions = buildRevisions(studyDate, intervals, null, updatedAt || null);
     }
 
     var revisionPlan = sanitizeRevisionPlan(entry.revisionPlan) ||
@@ -361,8 +363,8 @@
       topic: entry.topic.trim(),
       questions: questions,
       studyDate: studyDate,
-      createdAt: entry.createdAt || new Date().toISOString(),
-      updatedAt: entry.updatedAt || entry.createdAt || new Date().toISOString(),
+      createdAt: createdAt,
+      updatedAt: updatedAt,
       deletedAt: null,
       epoch: typeof entry.epoch === 'number' && !isNaN(entry.epoch) ? entry.epoch : 0,
       revisions: sortRevisionStages(Array.from(revisionsByStage(revisions).values())),
@@ -1780,17 +1782,73 @@
       return comparable(state) === comparable(payload);
     }
 
+    function compactRevisionForBackup(rev, entryTimestamp) {
+      var out = {
+        label: rev.label,
+        intervalDays: rev.intervalDays,
+        dueDate: rev.dueDate
+      };
+      var completed = Boolean(rev.completed);
+      if (completed) {
+        out.completed = true;
+        if (rev.completedAt) out.completedAt = rev.completedAt;
+        if (rev.completedDate) out.completedDate = rev.completedDate;
+      }
+      var defaultUpdatedAt = (completed ? rev.completedAt : null) || entryTimestamp || '';
+      if (rev.updatedAt && rev.updatedAt !== defaultUpdatedAt) {
+        out.updatedAt = rev.updatedAt;
+      }
+      if (rev.scheduleUpdatedAt && rev.scheduleUpdatedAt !== entryTimestamp) {
+        out.scheduleUpdatedAt = rev.scheduleUpdatedAt;
+      }
+      var defaultCompletedUpdatedAt = (completed ? rev.completedAt : null) || '';
+      if (rev.completedUpdatedAt && rev.completedUpdatedAt !== defaultCompletedUpdatedAt) {
+        out.completedUpdatedAt = rev.completedUpdatedAt;
+      }
+      return out;
+    }
+
+    function compactEntryForBackup(entry) {
+      var entryTimestamp = entry.updatedAt || entry.createdAt || '';
+      var out = {
+        id: entry.id,
+        subject: entry.subject,
+        topic: entry.topic,
+        questions: entry.questions,
+        studyDate: entry.studyDate,
+        createdAt: entry.createdAt
+      };
+      if (entry.updatedAt && entry.updatedAt !== entry.createdAt) {
+        out.updatedAt = entry.updatedAt;
+      }
+      if (entry.deletedAt) {
+        out.deletedAt = entry.deletedAt;
+      }
+      if (entry.epoch) {
+        out.epoch = entry.epoch;
+      }
+      out.revisions = Array.isArray(entry.revisions)
+        ? entry.revisions.map(function (rev) { return compactRevisionForBackup(rev, entryTimestamp); })
+        : [];
+      if (entry.revisionPlan) {
+        out.revisionPlan = entry.revisionPlan;
+      }
+      return out;
+    }
+
     function serializeBackup(snapshot, preferences) {
       var meta = Object.assign({}, snapshot.meta, { studyPreferences: preferences });
-      return JSON.stringify(
-        {
-          app: 'SSC Smart Revision Tracker',
-          exportedAt: new Date().toISOString(),
-          data: Object.assign({}, snapshot, { meta: meta })
-        },
-        null,
-        2
-      );
+      var compactSnapshot = Object.assign({}, snapshot, {
+        meta: meta,
+        entries: Array.isArray(snapshot.entries)
+          ? snapshot.entries.map(compactEntryForBackup)
+          : []
+      });
+      return JSON.stringify({
+        app: 'SSC Smart Revision Tracker',
+        exportedAt: new Date().toISOString(),
+        data: compactSnapshot
+      });
     }
 
     function saveRecoverySnapshot() {
