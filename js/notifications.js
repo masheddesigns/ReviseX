@@ -19,7 +19,16 @@
       return global.Notification.requestPermission();
     }
 
-    function showSystemNotification(title, body) {
+    function createWindowNotification(title, options) {
+      try {
+        new global.Notification(title, options);
+        return true;
+      } catch (e) {
+        return false;
+      }
+    }
+
+    function showSystemNotification(title, body, tagSuffix) {
       if (!isSupported() || global.Notification.permission !== 'granted') {
         return Promise.resolve(false);
       }
@@ -27,7 +36,7 @@
         body: body,
         icon: 'icons/icon-192.png',
         badge: 'icons/icon-192.png',
-        tag: 'ssc-daily-revision-reminder'
+        tag: 'revise-x-reminder-' + (tagSuffix || 'default')
       };
       if (global.navigator && global.navigator.serviceWorker && global.navigator.serviceWorker.ready) {
         var timeoutPromise = new Promise(function (_, reject) {
@@ -38,16 +47,13 @@
             if (reg && typeof reg.showNotification === 'function') {
               return reg.showNotification(title, options).then(function () { return true; });
             }
-            new global.Notification(title, options);
-            return true;
+            return createWindowNotification(title, options);
           })
           .catch(function () {
-            new global.Notification(title, options);
-            return true;
+            return createWindowNotification(title, options);
           });
       }
-      new global.Notification(title, options);
-      return Promise.resolve(true);
+      return Promise.resolve(createWindowNotification(title, options));
     }
 
     function getCurrentHHMM() {
@@ -57,7 +63,7 @@
       return (h < 10 ? '0' + h : String(h)) + ':' + (m < 10 ? '0' + m : String(m));
     }
 
-    function sendDueReminder(isTest) {
+    function sendDueReminder(isTest, tagSuffix) {
       var today = dateUtils.getTodayISO();
       var items = store.getRevisionsDueForDate(today);
       var pending = items.filter(function (it) { return !it.revision.completed; });
@@ -74,7 +80,7 @@
           (pending.length > 3 ? ' (+' + (pending.length - 3) + ' more)' : '')
         : 'All revisions for today are complete!';
 
-      return showSystemNotification(title, body);
+      return showSystemNotification(title, body, tagSuffix || (isTest ? 'test-' + Date.now() : today));
     }
 
     function checkAndNotify() {
@@ -94,7 +100,7 @@
       });
       if (dueSlots.length === 0) return;
 
-      sendDueReminder(false).then(function (sent) {
+      sendDueReminder(false, today + '-' + dueSlots[dueSlots.length - 1]).then(function (sent) {
         if (sent) {
           var updatedSlots = sentSlots.concat(dueSlots);
           store.updateNotificationSettings(
@@ -108,7 +114,8 @@
     function start() {
       setTimeout(checkAndNotify, 2000);
       if (timerId) clearInterval(timerId);
-      timerId = setInterval(checkAndNotify, 5 * 60 * 1000);
+      timerId = setInterval(checkAndNotify, 30 * 1000);
+      global.addEventListener('focus', checkAndNotify);
       document.addEventListener('visibilitychange', function () {
         if (document.visibilityState === 'visible') {
           checkAndNotify();

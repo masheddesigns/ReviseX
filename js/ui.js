@@ -3512,7 +3512,9 @@
               showToast('Please allow notifications to test');
               return;
             }
-            notifier.sendDueReminder(true);
+            notifier.sendDueReminder(true).then(function (sent) {
+              showToast(sent ? 'Test notification sent' : 'Notification could not be shown by this browser', sent ? 'success' : 'error');
+            });
           });
         });
       }

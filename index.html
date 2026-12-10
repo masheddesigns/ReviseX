@@ -11,17 +11,17 @@
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="icon" type="image/svg+xml" href="icons/icon.svg" />
   <link rel="apple-touch-icon" href="icons/icon-192.png" />
-  <link rel="stylesheet" href="css/styles.css?b=33" />
-  <script defer src="js/version.js?b=33"></script>
-  <script defer src="js/release-notes.js?b=33"></script>
-  <script defer src="js/date-utils.js?b=33"></script>
-  <script defer src="js/idb-storage.js?b=33"></script>
-  <script defer src="js/store.js?b=33"></script>
-  <script defer src="js/config.local.js?b=33"></script>
-  <script defer src="js/sync-gdrive.js?b=33"></script>
-  <script defer src="js/notifications.js?b=33"></script>
-  <script defer src="js/ui.js?b=33"></script>
-  <script defer src="js/app.js?b=33"></script>
+  <link rel="stylesheet" href="css/styles.css?b=34" />
+  <script defer src="js/version.js?b=34"></script>
+  <script defer src="js/release-notes.js?b=34"></script>
+  <script defer src="js/date-utils.js?b=34"></script>
+  <script defer src="js/idb-storage.js?b=34"></script>
+  <script defer src="js/store.js?b=34"></script>
+  <script defer src="js/config.local.js?b=34"></script>
+  <script defer src="js/sync-gdrive.js?b=34"></script>
+  <script defer src="js/notifications.js?b=34"></script>
+  <script defer src="js/ui.js?b=34"></script>
+  <script defer src="js/app.js?b=34"></script>
   <script async defer src="https://accounts.google.com/gsi/client"></script>
 </head>
 <body>
@@ -487,9 +487,11 @@
                     <input type="checkbox" id="chk-notif-enabled" />
                     <span>Enable daily revision reminders</span>
                   </label>
-                  <div class="reminder-times-list" id="notif-times-list"></div>
-                  <div class="reminder-row">
+                  <div class="reminder-times-row">
+                    <div class="reminder-times-list" id="notif-times-list"></div>
                     <button type="button" class="btn btn-secondary btn-sm" id="btn-add-notif-time">+ Add Time</button>
+                  </div>
+                  <div class="reminder-row">
                     <button type="submit" class="btn btn-primary btn-sm">Save</button>
                     <button type="button" class="btn btn-secondary btn-sm" id="btn-test-notif">Test</button>
                     <button type="button" class="btn btn-secondary btn-sm hidden" id="btn-discard-reminder-draft">Discard changes</button>

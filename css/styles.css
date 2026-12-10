@@ -2654,9 +2654,17 @@ body.dialog-open {
   background: var(--red-soft);
 }
 
+.reminder-times-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
 .reminder-times-list {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: 8px;
 }
 
@@ -2664,10 +2672,11 @@ body.dialog-open {
   display: inline-flex;
   align-items: center;
   gap: 4px;
+  min-height: 40px;
   background: var(--bg-card);
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
-  padding: 4px 6px;
+  padding: 2px 6px;
 }
 
 .reminder-time-item .input-control {

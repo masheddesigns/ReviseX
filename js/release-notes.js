@@ -2,6 +2,9 @@
   'use strict';
 
   global.SSC_RELEASES = [
+    {"version":"1.4.0","build":34,"changes":[
+      "Aligned Reminders buttons (+ Add Time inline with time chips, Save/Test on their own row) and improved notification reliability (30s schedule check, safe fallback on Android/desktop, per-slot tags, and Test toast feedback)."
+    ]},
     {"version":"1.4.0","build":33,"changes":[
       "Improved button touch targets (44px icon and reorder buttons, taller mobile pills), kept full contrast on completed cards, and added flex-wrap on the mobile session banner."
     ]},
