@@ -569,6 +569,7 @@
       state.searchLimit = route.searchLimit;
       els.searchQueryInput.value = route.searchQuery;
       els.searchDateInput.value = route.searchDateISO;
+      syncDateDisplay(els.searchDateInput);
       state.statsPeriod = route.statsPeriod;
       syncStatsPeriodButtons();
       state.statsSubject = route.subject;
@@ -1372,8 +1373,32 @@
       populateTopicSuggestions(subject);
     }
 
+    function syncDateDisplay(input) {
+      if (!input) return;
+      var wrap = input.closest('.date-ddmmyyyy-wrap');
+      if (!wrap) return;
+      var label = wrap.querySelector('.date-ddmmyyyy-text');
+      if (!label) return;
+      var val = input.value;
+      if (val && DateUtils.parseISO(val)) {
+        label.textContent = DateUtils.formatDDMMYYYY(val).replace(/-/g, '/');
+        label.classList.remove('is-placeholder');
+      } else {
+        label.textContent = 'DD/MM/YYYY';
+        label.classList.add('is-placeholder');
+      }
+    }
+
+    function syncAllDateDisplays() {
+      var inputs = document.querySelectorAll('.date-native-input');
+      for (var i = 0; i < inputs.length; i++) {
+        syncDateDisplay(inputs[i]);
+      }
+    }
+
     function updateEntrySchedulePreview() {
       var dateISO = els.entryDateInput.value;
+      syncDateDisplay(els.entryDateInput);
       if (!DateUtils.parseISO(dateISO)) {
         els.entryDateFormattedHint.textContent = '';
         els.entrySchedulePills.innerHTML = '<span class="preview-pill">Select a valid date</span>';
@@ -2410,6 +2435,7 @@
       if (state.examDateDraft !== null && els.inputExamDate.value !== state.examDateDraft) {
         els.inputExamDate.value = state.examDateDraft;
       }
+      syncDateDisplay(els.inputExamDate);
       els.btnClearExamDate.classList.toggle('hidden', list.length === 0);
     }
 
@@ -3185,6 +3211,7 @@
       els.btnClearSearchDate.addEventListener('click', function () {
         state.searchDateISO = '';
         els.searchDateInput.value = '';
+        syncDateDisplay(els.searchDateInput);
         renderSearch();
       });
 
@@ -3824,6 +3851,19 @@
       }
       updateHeroSkyTheme();
       setInterval(updateHeroSkyTheme, 60000);
+      syncAllDateDisplays();
+      var dateInputs = document.querySelectorAll('.date-native-input');
+      for (var di = 0; di < dateInputs.length; di++) {
+        (function (inp) {
+          inp.addEventListener('input', function () { syncDateDisplay(inp); });
+          inp.addEventListener('change', function () { syncDateDisplay(inp); });
+          inp.addEventListener('click', function () {
+            try {
+              if (typeof inp.showPicker === 'function') inp.showPicker();
+            } catch (e) {}
+          });
+        })(dateInputs[di]);
+      }
       renderPwaControls();
       window.addEventListener('ssc:pwa-state', renderPwaControls);
       if (els.btnCheckUpdates) {

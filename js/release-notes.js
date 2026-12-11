@@ -2,6 +2,9 @@
   'use strict';
 
   global.SSC_RELEASES = [
+    {"version":"1.4.0","build":35,"changes":[
+      "Displayed all date inputs (Original Study Date, Exam Date, and Search Date filter) consistently in DD/MM/YYYY format regardless of browser or OS locale."
+    ]},
     {"version":"1.4.0","build":34,"changes":[
       "Aligned Reminders buttons (+ Add Time inline with time chips, Save/Test on their own row) and improved notification reliability (30s schedule check, safe fallback on Android/desktop, per-slot tags, and Test toast feedback)."
     ]},
