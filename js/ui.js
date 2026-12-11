@@ -2528,11 +2528,12 @@
         groups.get(release.version).push(release);
       });
       groups.forEach(function (builds, version) {
-        var section = document.createElement('section');
+        var section = document.createElement('details');
         section.className = 'panel-card release-version';
-        var heading = document.createElement('h3');
-        heading.className = 'panel-title';
-        heading.textContent = 'Version ' + version;
+        section.open = version === info.version;
+        var heading = document.createElement('summary');
+        heading.className = 'release-version-summary';
+        heading.textContent = 'Version ' + version + ' (' + builds.length + ' ' + (builds.length === 1 ? 'build' : 'builds') + ')';
         section.appendChild(heading);
         builds.forEach(function (release) {
           var build = document.createElement('details');

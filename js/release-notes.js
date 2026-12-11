@@ -2,6 +2,10 @@
   'use strict';
 
   global.SSC_RELEASES = [
+    {"version":"1.4.0","build":36,"changes":[
+      "Added Customer support (mashingdesigns@gmail.com) and collapsible Version sections in What’s New & About.",
+      "Polished Settings & Reminders spacing, button alignment/padding, and removed the heading focus ring."
+    ]},
     {"version":"1.4.0","build":35,"changes":[
       "Displayed all date inputs (Original Study Date, Exam Date, and Search Date filter) consistently in DD/MM/YYYY format regardless of browser or OS locale."
     ]},

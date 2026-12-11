@@ -1232,6 +1232,7 @@ html {
 .backup-actions {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: 10px;
 }
 
@@ -1951,8 +1952,13 @@ body.dialog-open {
 .reminder-row {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
   flex-wrap: wrap;
+}
+
+.reminder-row .btn {
+  min-height: 42px;
+  padding: 8px 18px;
 }
 
 .subject-add-row .input-control {
@@ -2654,11 +2660,23 @@ body.dialog-open {
   background: var(--red-soft);
 }
 
+.intervals-form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
 .reminder-times-row {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
+}
+
+.reminder-times-row .btn {
+  min-height: 40px;
+  height: 40px;
+  padding: 0 14px;
 }
 
 .reminder-times-list {
@@ -2673,16 +2691,19 @@ body.dialog-open {
   align-items: center;
   gap: 4px;
   min-height: 40px;
+  height: 40px;
   background: var(--bg-card);
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
-  padding: 2px 6px;
+  padding: 0 8px;
 }
 
 .reminder-time-item .input-control {
   border: none;
   background: transparent;
-  padding: 2px 4px;
+  padding: 0 4px;
+  min-height: 36px;
+  height: 36px;
   width: auto;
 }
 
@@ -2902,9 +2923,14 @@ body.dialog-open {
   font-size: 18px;
 }
 
+.settings-title:focus {
+  outline: none;
+}
+
 .settings-back {
   display: none;
   align-self: flex-start;
+  padding: 8px 14px;
 }
 
 .exam-date-form input {
@@ -2919,6 +2945,19 @@ body.dialog-open {
 .exam-date-form .field-hint {
   margin: 0;
   color: var(--text-secondary);
+}
+
+.release-version-summary {
+  cursor: pointer;
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--text);
+  padding: 4px 0;
+  min-height: 36px;
+}
+
+.release-version[open] .release-version-summary {
+  margin-bottom: 8px;
 }
 
 .release-build {
@@ -2966,7 +3005,7 @@ body.dialog-open {
   .settings-back,
   .subject-stats-back,
   #btn-start-subject-review {
-    min-height: 48px;
+    min-height: 44px;
   }
 
   .icon-btn,
