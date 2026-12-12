@@ -3,25 +3,26 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content" />
-  <meta name="theme-color" content="#0b0f17" />
+  <meta name="theme-color" content="#0B191B" />
   <meta name="description" content="Revise X — Smart Revision Planner. Offline-first spaced revision tracker with subject stats, Focus Sessions, progression, and optional Google Drive backup." />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <title>Revise X — Smart Revision Planner</title>
   <link rel="manifest" href="manifest.webmanifest" />
-  <link rel="icon" type="image/svg+xml" href="icons/icon.svg" />
-  <link rel="apple-touch-icon" href="icons/icon-192.png" />
-  <link rel="stylesheet" href="css/styles.css?b=36" />
-  <script defer src="js/version.js?b=36"></script>
-  <script defer src="js/release-notes.js?b=36"></script>
-  <script defer src="js/date-utils.js?b=36"></script>
-  <script defer src="js/idb-storage.js?b=36"></script>
-  <script defer src="js/store.js?b=36"></script>
-  <script defer src="js/config.local.js?b=36"></script>
-  <script defer src="js/sync-gdrive.js?b=36"></script>
-  <script defer src="js/notifications.js?b=36"></script>
-  <script defer src="js/ui.js?b=36"></script>
-  <script defer src="js/app.js?b=36"></script>
+  <link rel="icon" href="icons/favicon.ico" sizes="16x16 32x32 48x48 256x256" />
+  <link rel="icon" type="image/svg+xml" href="icons/icon.svg" sizes="any" />
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" sizes="180x180" />
+  <link rel="stylesheet" href="css/styles.css?b=37" />
+  <script defer src="js/version.js?b=37"></script>
+  <script defer src="js/release-notes.js?b=37"></script>
+  <script defer src="js/date-utils.js?b=37"></script>
+  <script defer src="js/idb-storage.js?b=37"></script>
+  <script defer src="js/store.js?b=37"></script>
+  <script defer src="js/config.local.js?b=37"></script>
+  <script defer src="js/sync-gdrive.js?b=37"></script>
+  <script defer src="js/notifications.js?b=37"></script>
+  <script defer src="js/ui.js?b=37"></script>
+  <script defer src="js/app.js?b=37"></script>
   <script async defer src="https://accounts.google.com/gsi/client"></script>
 </head>
 <body>
@@ -29,12 +30,7 @@
     <!-- Desktop Workspace Sidebar (>= 960px) -->
     <aside class="desktop-sidebar" aria-label="Workspace Navigation">
       <div class="sidebar-brand">
-        <span class="brand-mark" aria-hidden="true">
-          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20" />
-            <path d="m9 10 2 2 4-4" />
-          </svg>
-        </span>
+        <img class="brand-mark" src="icons/icon.svg" width="34" height="34" alt="" />
         <div>
           <div class="brand-title">Revise X</div>
           <div class="brand-subtitle">Smart Revision Planner</div>
@@ -92,12 +88,7 @@
     <!-- Top App Bar -->
     <header class="top-bar">
       <div class="brand">
-        <span class="brand-mark" aria-hidden="true">
-          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20" />
-            <path d="m9 10 2 2 4-4" />
-          </svg>
-        </span>
+        <img class="brand-mark" src="icons/icon.svg" width="34" height="34" alt="" />
         <div>
           <h1 class="brand-title">Revise X</h1>
           <p class="brand-subtitle" id="header-subtitle">Daily Timeline</p>

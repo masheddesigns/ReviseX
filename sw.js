@@ -1,5 +1,5 @@
 var CACHE_PREFIX = 'ssc-revision-tracker-';
-var CACHE_NAME = CACHE_PREFIX + 'b36';
+var CACHE_NAME = CACHE_PREFIX + 'b37';
 var ASSETS = [
   './',
   './index.html',
@@ -15,8 +15,12 @@ var ASSETS = [
   './js/app.js',
   './manifest.webmanifest',
   './icons/icon.svg',
+  './icons/favicon.ico',
+  './icons/apple-touch-icon.png',
   './icons/icon-192.png',
-  './icons/icon-512.png'
+  './icons/icon-512.png',
+  './icons/icon-maskable-512.png',
+  './icons/notification-badge.png'
 ];
 
 var ASSET_URL_SET = {};
@@ -85,7 +89,14 @@ self.addEventListener('fetch', function (event) {
           return response;
         })
         .catch(function () {
-          return cache.match(event.request).then(function (cached) {
+          var cachedResponse = cache.match(event.request);
+          if (ASSET_URL_SET[requestUrl.pathname] && requestUrl.search === '?b=' + CACHE_NAME.slice(CACHE_PREFIX.length + 1)) {
+            // The build-tagged stylesheet and scripts share the precached shell assets.
+            cachedResponse = cachedResponse.then(function (cached) {
+              return cached || cache.match(requestUrl.pathname);
+            });
+          }
+          return cachedResponse.then(function (cached) {
             if (cached) return cached;
             if (event.request.mode === 'navigate') {
               return cache.match('./index.html');

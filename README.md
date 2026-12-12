@@ -87,7 +87,7 @@ Open `tests/test.html` in a browser via your local server to run the unit tests 
 │   └── app.js                  # App bootstrap & Service Worker registration
 ├── sw.js                       # Network-first Service Worker with offline fallback
 ├── manifest.webmanifest        # PWA manifest
-├── icons/                      # SVG and 192px/512px PNG icons
+├── icons/                      # Logo, favicons, and install and notification icons
 ├── tests/test.html             # Browser unit test suite
 ├── native/
 │   ├── tauri/                  # Windows Tauri v2 wrapper scaffold

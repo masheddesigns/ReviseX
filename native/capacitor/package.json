@@ -7,7 +7,7 @@
   },
   "scripts": {
     "copy-web": "node copy-web.js",
-    "sync": "npm run copy-web && npx cap sync android",
+    "sync": "npm run copy-web && npx cap sync android && node update-launcher-icons.js",
     "android": "npm run sync && npx cap open android"
   },
   "dependencies": {

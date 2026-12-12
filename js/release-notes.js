@@ -2,6 +2,9 @@
   'use strict';
 
   global.SSC_RELEASES = [
+    {"version":"1.4.0","build":37,"changes":[
+      "Refreshed the Revise X logo, browser and install icons, and the dark interface with the new teal, cream, and coral palette."
+    ]},
     {"version":"1.4.0","build":36,"changes":[
       "Added Customer support (mashingdesigns@gmail.com) and collapsible Version sections in What’s New & About.",
       "Polished Settings & Reminders spacing, button alignment/padding, and removed the heading focus ring."

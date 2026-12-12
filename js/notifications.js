@@ -35,7 +35,7 @@
       var options = {
         body: body,
         icon: 'icons/icon-192.png',
-        badge: 'icons/icon-192.png',
+        badge: 'icons/notification-badge.png',
         tag: 'revise-x-reminder-' + (tagSuffix || 'default')
       };
       if (global.navigator && global.navigator.serviceWorker && global.navigator.serviceWorker.ready) {
