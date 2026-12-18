@@ -4,8 +4,8 @@
   "description": "Revise X — Smart Revision Planner. Offline-first spaced revision tracker with subject stats, Focus Sessions, progression, and optional Google Drive backup.",
   "start_url": "./index.html",
   "display": "standalone",
-  "background_color": "#0B191B",
-  "theme_color": "#0B191B",
+  "background_color": "#08120E",
+  "theme_color": "#08120E",
   "icons": [
     {
       "src": "icons/icon-192.png",

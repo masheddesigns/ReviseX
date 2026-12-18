@@ -2,6 +2,9 @@
   'use strict';
 
   global.SSC_RELEASES = [
+    {"version":"1.4.0","build":39,"changes":[
+      "Switched to the Midnight Pine night theme (#08120E / #14271F / #157A52) with distinct #BEF264 completed status indicators and seamless hero sky blending."
+    ]},
     {"version":"1.4.0","build":38,"changes":[
       "Blended the Morning, Noon, Evening, and Night hero sky gradients, mountains, stars, and clouds with the pine-teal and cream theme."
     ]},
