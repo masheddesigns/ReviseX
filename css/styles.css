@@ -3625,81 +3625,81 @@ body.dialog-open {
   border-radius: var(--radius-lg);
   padding: 14px 16px 16px;
   margin-bottom: 12px;
-  background: linear-gradient(135deg, #101b30 0%, #0b1220 100%);
+  background: linear-gradient(135deg, var(--bg-elevated) 0%, var(--bg) 100%);
   border: 1px solid var(--border);
 }
 
 .hero-themed {
-  --hero-bg-start: #101b30;
-  --hero-bg-end: #0b1220;
-  --hero-glow-color: rgba(255, 128, 109, 0.34);
+  --hero-bg-start: #122326;
+  --hero-bg-end: #0b191b;
+  --hero-glow-color: rgba(255, 128, 109, 0.3);
   --hero-glow-pos: 82% 32%;
-  --hero-orb-color: rgba(255, 128, 109, 0.78);
-  --hero-halo-color: rgba(255, 128, 109, 0.22);
-  --hero-mountain-back: rgba(18, 28, 46, 0.78);
-  --hero-mountain-front: rgba(11, 18, 32, 0.92);
+  --hero-orb-color: rgba(255, 148, 122, 0.82);
+  --hero-halo-color: rgba(255, 128, 109, 0.2);
+  --hero-mountain-back: rgba(25, 46, 49, 0.8);
+  --hero-mountain-front: rgba(11, 25, 27, 0.94);
   --hero-stars-opacity: 0;
   --hero-clouds-opacity: 0;
   --hero-moon-cutout-opacity: 0;
   --hero-orb-shift-y: 0px;
   background:
-    radial-gradient(circle at var(--hero-glow-pos), var(--hero-glow-color) 0%, transparent 46%),
+    radial-gradient(circle at var(--hero-glow-pos), var(--hero-glow-color) 0%, transparent 48%),
     linear-gradient(135deg, var(--hero-bg-start) 0%, var(--hero-bg-end) 100%);
   transition: background 0.8s ease, border-color 0.6s ease;
 }
 
 .hero-themed[data-sky="morning"] {
-  --hero-bg-start: #182c4e;
-  --hero-bg-end: #101d35;
-  --hero-glow-color: rgba(251, 191, 36, 0.32);
+  --hero-bg-start: #163034;
+  --hero-bg-end: #0d1e21;
+  --hero-glow-color: rgba(252, 211, 77, 0.3);
   --hero-glow-pos: 80% 54%;
-  --hero-orb-color: rgba(252, 211, 77, 0.85);
+  --hero-orb-color: rgba(252, 211, 77, 0.88);
   --hero-halo-color: rgba(251, 191, 36, 0.22);
-  --hero-mountain-back: rgba(24, 41, 70, 0.76);
-  --hero-mountain-front: rgba(14, 24, 44, 0.92);
-  --hero-stars-opacity: 0.15;
+  --hero-mountain-back: rgba(25, 50, 54, 0.78);
+  --hero-mountain-front: rgba(11, 25, 27, 0.94);
+  --hero-stars-opacity: 0.12;
   --hero-clouds-opacity: 0.36;
   --hero-orb-shift-y: 10px;
 }
 
 .hero-themed[data-sky="noon"] {
-  --hero-bg-start: #112b4f;
-  --hero-bg-end: #0c1f3a;
-  --hero-glow-color: rgba(250, 204, 21, 0.28);
+  --hero-bg-start: #14363c;
+  --hero-bg-end: #0e2427;
+  --hero-glow-color: rgba(138, 222, 218, 0.26);
   --hero-glow-pos: 78% 22%;
-  --hero-orb-color: rgba(254, 240, 138, 0.88);
-  --hero-halo-color: rgba(250, 204, 21, 0.24);
-  --hero-mountain-back: rgba(19, 41, 72, 0.72);
-  --hero-mountain-front: rgba(11, 24, 44, 0.9);
+  --hero-orb-color: rgba(254, 240, 138, 0.9);
+  --hero-halo-color: rgba(250, 204, 21, 0.22);
+  --hero-mountain-back: rgba(23, 52, 56, 0.76);
+  --hero-mountain-front: rgba(11, 25, 27, 0.92);
   --hero-stars-opacity: 0;
-  --hero-clouds-opacity: 0.45;
+  --hero-clouds-opacity: 0.42;
   --hero-orb-shift-y: -8px;
 }
 
 .hero-themed[data-sky="evening"] {
-  --hero-bg-start: #19213c;
-  --hero-bg-end: #0c1220;
-  --hero-glow-color: rgba(255, 128, 109, 0.36);
+  --hero-bg-start: #1b2a2e;
+  --hero-bg-end: #0c1b1d;
+  --hero-glow-color: rgba(255, 128, 109, 0.32);
   --hero-glow-pos: 82% 36%;
-  --hero-orb-color: rgba(255, 128, 109, 0.82);
-  --hero-halo-color: rgba(255, 128, 109, 0.24);
-  --hero-mountain-back: rgba(20, 28, 48, 0.78);
-  --hero-mountain-front: rgba(11, 18, 32, 0.92);
-  --hero-stars-opacity: 0.25;
+  --hero-orb-color: rgba(255, 138, 115, 0.84);
+  --hero-halo-color: rgba(255, 128, 109, 0.22);
+  --hero-mountain-back: rgba(25, 43, 47, 0.8);
+  --hero-mountain-front: rgba(11, 25, 27, 0.94);
+  --hero-stars-opacity: 0.22;
   --hero-clouds-opacity: 0.14;
   --hero-orb-shift-y: 4px;
 }
 
 .hero-themed[data-sky="night"] {
-  --hero-bg-start: #09101f;
-  --hero-bg-end: #060b16;
-  --hero-glow-color: rgba(148, 163, 184, 0.22);
+  --hero-bg-start: #081416;
+  --hero-bg-end: #0b191b;
+  --hero-glow-color: rgba(138, 222, 218, 0.18);
   --hero-glow-pos: 81% 28%;
-  --hero-orb-color: rgba(226, 232, 240, 0.9);
-  --hero-halo-color: rgba(153, 174, 176, 0.16);
-  --hero-mountain-back: rgba(15, 23, 42, 0.82);
-  --hero-mountain-front: rgba(8, 13, 24, 0.95);
-  --hero-stars-opacity: 0.85;
+  --hero-orb-color: rgba(250, 245, 232, 0.9);
+  --hero-halo-color: rgba(138, 222, 218, 0.14);
+  --hero-mountain-back: rgba(18, 35, 38, 0.86);
+  --hero-mountain-front: rgba(11, 25, 27, 0.96);
+  --hero-stars-opacity: 0.82;
   --hero-clouds-opacity: 0;
   --hero-moon-cutout-opacity: 1;
   --hero-orb-shift-y: -2px;
@@ -3719,7 +3719,7 @@ body.dialog-open {
 }
 
 .hero-star {
-  fill: #e2e8f0;
+  fill: #faf5e8;
   animation: heroTwinkle 4.6s ease-in-out infinite;
 }
 
@@ -3739,7 +3739,7 @@ body.dialog-open {
 }
 
 .hero-cloud {
-  fill: rgba(226, 232, 240, 0.22);
+  fill: rgba(250, 245, 232, 0.2);
   animation: heroCloudDrift 26s ease-in-out infinite alternate;
 }
 

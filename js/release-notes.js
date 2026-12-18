@@ -2,6 +2,9 @@
   'use strict';
 
   global.SSC_RELEASES = [
+    {"version":"1.4.0","build":38,"changes":[
+      "Blended the Morning, Noon, Evening, and Night hero sky gradients, mountains, stars, and clouds with the pine-teal and cream theme."
+    ]},
     {"version":"1.4.0","build":37,"changes":[
       "Refreshed the Revise X logo, browser and install icons, and the dark interface with the new teal, cream, and coral palette."
     ]},
