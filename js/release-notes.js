@@ -2,6 +2,9 @@
   'use strict';
 
   global.SSC_RELEASES = [
+    {"version":"1.4.0","build":40,"changes":[
+      "Fixed clipped sun/moon on the desktop hero banner (1100x110 viewBox) and hid duplicate mobile KPI/session rows on desktop (>= 960px)."
+    ]},
     {"version":"1.4.0","build":39,"changes":[
       "Switched to the Midnight Pine night theme (#08120E / #14271F / #157A52) with distinct #BEF264 completed status indicators and seamless hero sky blending."
     ]},
