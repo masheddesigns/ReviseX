@@ -894,30 +894,27 @@
         '<span class="desktop-kpi-sub">' + (overdueFiltered.length > 0 ? 'Needs attention' : 'All caught up') + '</span>' +
         '</button>';
 
-      if (pendingRevs.length > 0) {
+      var subjectScope = state.timelineSubject === '__ALL__' ? 'All Subjects' : state.timelineSubject;
+      var progressTitle = escapeHtml(subjectScope) + ' &middot; ' + (isToday ? 'Today\u2019s Progress' : 'Progress');
+
+      if (totalRevsCount > 0) {
+        var isComplete = pendingRevs.length === 0;
+        var summaryText = isComplete
+          ? 'All ' + totalRevsCount + ' revision' + (totalRevsCount === 1 ? '' : 's') + ' completed!'
+          : pendingRevs.length + ' due &middot; ' + completedRevsCount + ' of ' + totalRevsCount + ' completed';
         els.desktopSessionBanner.innerHTML =
           '<div class="desktop-session-left">' +
-          '<div class="desktop-session-title">Your daily revision session</div>' +
-          '<div class="desktop-session-sub">' + pendingRevs.length + ' revision' + (pendingRevs.length === 1 ? '' : 's') +
-          ' remaining &middot; Earn up to ' + sessionXP + ' XP</div>' +
+          '<div class="desktop-session-title">' + progressTitle + '</div>' +
+          '<div class="desktop-session-sub">' + summaryText + '</div>' +
           '<div class="progress-track desktop-session-track" aria-hidden="true">' +
-          '<span class="progress-fill" style="width:' + sessionPct + '%"></span></div>' +
+          '<span class="progress-fill' + (isComplete ? ' is-complete' : '') + '" style="width:' + sessionPct + '%"></span></div>' +
           '</div>' +
-          '<button type="button" class="btn btn-primary" id="btn-desktop-start-review">Start review &rarr;</button>';
-      } else if (totalRevsCount > 0) {
-        els.desktopSessionBanner.innerHTML =
-          '<div class="desktop-session-left">' +
-          '<div class="desktop-session-title">Daily revision session complete</div>' +
-          '<div class="desktop-session-sub">All ' + totalRevsCount + ' revision' + (totalRevsCount === 1 ? '' : 's') + ' completed!</div>' +
-          '<div class="progress-track desktop-session-track" aria-hidden="true">' +
-          '<span class="progress-fill" style="width:100%"></span></div>' +
-          '</div>' +
-          '<span class="mastered-pill">&#10003; All done</span>';
+          '<span class="progress-pct-pill' + (isComplete ? ' is-complete' : '') + '">' + sessionPct + '%</span>';
       } else {
         els.desktopSessionBanner.innerHTML =
           '<div class="desktop-session-left">' +
-          '<div class="desktop-session-title">No revisions scheduled</div>' +
-          '<div class="desktop-session-sub">Log a new study topic to build your spaced revision queue.</div>' +
+          '<div class="desktop-session-title">' + progressTitle + '</div>' +
+          '<div class="desktop-session-sub">No revisions scheduled for ' + escapeHtml(subjectScope) + '.</div>' +
           '</div>' +
           '<button type="button" class="btn btn-primary" id="btn-desktop-banner-add">+ Log study</button>';
       }
@@ -977,36 +974,35 @@
         '<span class="mobile-kpi-lbl">' + gainLabel + '</span>' +
         '</div>';
 
-      if (pendingCount > 0) {
-        var minMins = Math.max(5, Math.round(pendingCount * 1.5));
-        var maxMins = Math.max(minMins + 5, Math.round(pendingCount * 2));
+      var mobileScope = state.timelineSubject === '__ALL__' ? 'All Subjects' : state.timelineSubject;
+      var mobileProgTitle = escapeHtml(mobileScope) + ' &middot; ' + (isToday ? 'Today\u2019s Progress' : 'Progress');
+      var mobilePct = totalCount > 0 ? Math.round((completedCount / totalCount) * 100) : 0;
+
+      if (totalCount > 0) {
+        var mobileComplete = pendingCount === 0;
+        var mobileSub = mobileComplete
+          ? 'All ' + totalCount + ' revision' + (totalCount === 1 ? '' : 's') + ' completed!'
+          : pendingCount + ' due &middot; ' + completedCount + ' of ' + totalCount + ' completed';
         els.mobileSessionBanner.innerHTML =
-          '<div class="mobile-session-left">' +
-          '<span class="mobile-session-play" aria-hidden="true">&#9654;</span>' +
-          '<div>' +
-          '<div class="mobile-session-title">' + (isToday ? 'Start today\u2019s revision' : 'Start revision') + '</div>' +
-          '<div class="mobile-session-sub">' + pendingCount + ' revision' + (pendingCount === 1 ? '' : 's') +
-          ' &middot; &approx; ' + minMins + '&ndash;' + maxMins + ' min</div>' +
+          '<div class="mobile-progress-card">' +
+          '<div class="mobile-progress-top">' +
+          '<div class="mobile-progress-info">' +
+          '<div class="mobile-session-title">' + mobileProgTitle + '</div>' +
+          '<div class="mobile-session-sub">' + mobileSub + '</div>' +
           '</div>' +
+          '<span class="progress-pct-pill' + (mobileComplete ? ' is-complete' : '') + '">' + mobilePct + '%</span>' +
           '</div>' +
-          '<button type="button" class="btn btn-primary btn-sm" id="btn-mobile-start-review">Start Review &rarr;</button>';
-      } else if (totalCount > 0) {
-        els.mobileSessionBanner.innerHTML =
-          '<div class="mobile-session-left">' +
-          '<span class="mobile-session-play is-done" aria-hidden="true">&#10003;</span>' +
-          '<div>' +
-          '<div class="mobile-session-title">All caught up!</div>' +
-          '<div class="mobile-session-sub">' + totalCount + ' of ' + totalCount + ' revisions done</div>' +
+          '<div class="progress-track mobile-progress-track" aria-hidden="true">' +
+          '<span class="progress-fill' + (mobileComplete ? ' is-complete' : '') + '" style="width:' + mobilePct + '%"></span>' +
           '</div>' +
-          '</div>' +
-          '<span class="mastered-pill">&#10003; Done</span>';
+          '</div>';
       } else {
         els.mobileSessionBanner.innerHTML =
           '<div class="mobile-session-left">' +
           '<span class="mobile-session-play" aria-hidden="true">+</span>' +
           '<div>' +
-          '<div class="mobile-session-title">No revisions due</div>' +
-          '<div class="mobile-session-sub">Log a topic to schedule spaced revisions</div>' +
+          '<div class="mobile-session-title">' + mobileProgTitle + '</div>' +
+          '<div class="mobile-session-sub">No revisions due for ' + escapeHtml(mobileScope) + '</div>' +
           '</div>' +
           '</div>' +
           '<button type="button" class="btn btn-primary btn-sm" id="btn-mobile-banner-add">+ Add Study</button>';
@@ -1188,10 +1184,8 @@
         ? 'Start today’s review' : 'Start review';
       var completedCount = items.length - pendingCount;
 
-      els.revisionsDueCount.textContent = pendingCount + ' due';
-      els.revisionsDueMeta.textContent = items.length > 0
-        ? completedCount + ' of ' + items.length + ' completed'
-        : '';
+      els.revisionsDueCount.classList.add('hidden');
+      els.revisionsDueMeta.textContent = '';
 
       if (items.length === 0) {
         els.revisionsDueContainer.innerHTML =

@@ -2,6 +2,9 @@
   'use strict';
 
   global.SSC_RELEASES = [
+    {"version":"1.4.0","build":41,"changes":[
+      "Replaced the unused Start Review banner on Desktop and Mobile with a live subject-aware Progress Card showing due count, completed count, percentage, and progress bar, and removed duplicate counts from the Revisions Due header."
+    ]},
     {"version":"1.4.0","build":40,"changes":[
       "Fixed clipped sun/moon on the desktop hero banner (1100x110 viewBox) and hid duplicate mobile KPI/session rows on desktop (>= 960px)."
     ]},

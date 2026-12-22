@@ -4053,6 +4053,56 @@ body.dialog-open {
   color: var(--text-secondary);
 }
 
+.mobile-progress-card {
+  width: 100%;
+  display: grid;
+  gap: 10px;
+}
+
+.mobile-progress-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.mobile-progress-info {
+  min-width: 0;
+  display: grid;
+  gap: 2px;
+}
+
+.mobile-progress-track {
+  margin-top: 0;
+  height: 7px;
+}
+
+.progress-pct-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 52px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent-text);
+  border: 1px solid rgba(110, 231, 183, 0.3);
+  font-size: 14px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  flex-shrink: 0;
+}
+
+.progress-pct-pill.is-complete {
+  background: var(--green-soft);
+  color: var(--green);
+  border-color: rgba(190, 242, 100, 0.35);
+}
+
+.progress-fill.is-complete {
+  background: var(--green);
+}
+
 @media (min-width: 960px) {
   .mobile-timeline-hero,
   .mobile-kpi-grid,
